@@ -22,7 +22,10 @@
  (copy_files "../index.html")
  (copy_files "../manifest.webmanifest")
  (copy_files "../favicon.ico")
- (copy_files "../sw.js")
+ ;; NOTE: Copy the compiled JS directly, not the promoted files, since promote
+ ;; rules are ignored in release builds (dune build -p/--release)
+ (rule
+  (copy ../sw.bc.js sw.js))
  ;; CSS
  (subdir
   css
@@ -30,7 +33,8 @@
  ;; JS
  (subdir
   js
-  (copy_files "../../js/app.js"))
+  (rule
+   (copy ../../js/app.bc.js app.js)))
  ;; Icons
  (subdir
   icons
