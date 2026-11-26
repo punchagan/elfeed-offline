@@ -1,0 +1,5 @@
+{
+  "dependencies": {
+    "phonon-tts": "^0.7.1"
+  }
+}
