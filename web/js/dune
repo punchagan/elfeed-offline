@@ -34,5 +34,7 @@
   location
   heartbeat
   actions
-  keyboard_nav)
+  keyboard_nav
+  tts
+  player)
  (libraries brr astring str ptime ptime.clock uri elfeed_shared lwd brr-lwd))

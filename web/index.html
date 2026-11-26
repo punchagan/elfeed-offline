@@ -307,7 +307,25 @@
               <line x1="2" x2="22" y1="2" y2="22" />
             </svg>
           </button>
-
+          <button id="listen-entry" disabled>
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
+              width="24"
+              height="24"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              class="lucide lucide-headphones preview-icon"
+            >
+              <title>Listen</title>
+              <path
+                d="M3 14h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-7a9 9 0 0 1 18 0v7a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3"
+              />
+            </svg>
+          </button>
           <button id="copy-url" disabled>
             <svg
               xmlns="http://www.w3.org/2000/svg"
@@ -387,6 +405,7 @@
       <section id="reader">
         <iframe id="content" tabindex="-1" src="/start.html"></iframe>
       </section>
+      <audio id="tts-player" hidden></audio>
     </main>
 
     <script>
@@ -398,5 +417,9 @@
       }
     </script>
     <script src="/js/app.js"></script>
+    <script type="module">
+      import { PhononTTS } from "/tts/index.js";
+      window.PhononTTS = PhononTTS;
+    </script>
   </body>
 </html>

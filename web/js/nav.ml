@@ -44,6 +44,7 @@ let render_nav () =
   let mark_unread_btn = get_element_by_id_exn "mark-unread" in
   let star_btn = get_element_by_id_exn "star-entry" in
   let unstar_btn = get_element_by_id_exn "unstar-entry" in
+  let listen_btn = get_element_by_id_exn "listen-entry" in
   let copy_url_btn = get_element_by_id_exn "copy-url" in
   let share_btn = get_element_by_id_exn "share-entry" in
   let close_btn_el = get_element_by_id_exn "close-entry" in
@@ -77,6 +78,8 @@ let render_nav () =
           set_button_enabled mark_unread_btn true ;
           set_button_visible mark_read_btn entry.is_unread ;
           set_button_visible mark_unread_btn (not entry.is_unread) ;
+          (* Listen button *)
+          set_button_enabled listen_btn true ;
           (* Star/Unstar buttons *)
           set_button_enabled star_btn (not entry.is_starred) ;
           set_button_enabled unstar_btn entry.is_starred ;
@@ -161,6 +164,12 @@ let setup_nav_handlers () =
   Ev.listen Ev.click
     (fun _evt -> Actions.mark_as_unread ())
     (El.as_target mark_unread_btn_el)
+  |> ignore ;
+  (* Hook up listen-entry handler *)
+  let listen_btn_el = get_element_by_id_exn "listen-entry" in
+  Ev.listen Ev.click
+    (fun _evt -> Actions.listen_entry ())
+    (El.as_target listen_btn_el)
   |> ignore ;
   (* Hook up star-entry handler *)
   let star_btn_el = get_element_by_id_exn "star-entry" in

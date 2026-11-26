@@ -2,6 +2,21 @@ module Proxy = Elfeed_offline.Proxy
 
 let main ~upstream ~port ~interface ~certificate_file ~key_file ~auth () =
   let open Dream in
+  (* TODO: service worker needs to cache assets *)
+  let phonon_routes =
+    List.filter_map
+      (fun file ->
+        let path = "/tts/" ^ file in
+        match Phonon_assets.read file with
+        | Some content ->
+            let headers = [("Content-Type", Magic_mime.lookup file)] in
+            Some (get path (fun _ -> respond ~headers content))
+        | None ->
+            Printf.eprintf "Warning: Failed to read content for file '%s'\n"
+              file ;
+            None )
+      Phonon_assets.file_list
+  in
   let static_routes =
     List.filter_map
       (fun file ->
@@ -27,7 +42,7 @@ let main ~upstream ~port ~interface ~certificate_file ~key_file ~auth () =
   in
   run ~interface ~port ~certificate_file ~key_file ~tls:true
   @@ logger @@ auth
-  @@ router (routes @ static_routes)
+  @@ router (routes @ phonon_routes @ static_routes)
 
 let uri_conv =
   let parse s =

@@ -210,6 +210,34 @@ let share_entry () =
             | Error _ ->
                 set_status_msg "Failed to share entry" ) )
 
+let listen_entry () =
+  let open_entry =
+    match state.opened with
+    | None ->
+        None
+    | Some webid ->
+        Hashtbl.find_opt state.entries webid
+  in
+  match open_entry with
+  | None ->
+      ()
+  | Some entry ->
+      (* TODO: get content *)
+      let text = entry.title in
+      set_status_msg "Generating audio using local TTS model ..." ;
+      let speech = Tts.speak text in
+      Fut.await speech (fun result ->
+          match result with
+          | Ok audio ->
+              Fut.await (Player.play_blob audio) (function
+                | Ok () ->
+                    Console.log [Jstr.v "Audio playback finished"] ;
+                    set_status_msg ("Playing audio for entry: " ^ entry.title)
+                | Error _ ->
+                    set_status_msg "Failed to play audio" )
+          | Error _ ->
+              set_status_msg "Failed to generate audio for entry" )
+
 let browse_entry () =
   let open_entry =
     match state.opened with
