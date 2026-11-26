@@ -35,6 +35,7 @@
   heartbeat
   actions
   keyboard_nav
+  entry_content
   tts
   player)
  (libraries brr astring str ptime ptime.clock uri elfeed_shared lwd brr-lwd))

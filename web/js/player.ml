@@ -10,3 +10,37 @@ let play_blob blob =
     Jv.call url_api "createObjectURL" [|Blob.to_jv blob|] |> Jv.to_jstr
   in
   Media.El.set_src audio url ; Media.El.play audio
+
+let on_event event f =
+  let target = El.as_target (Media.El.to_el (Lazy.force audio)) in
+  let opts = Ev.listen_opts ~once:true () in
+  ignore (Ev.listen ~opts event f target)
+
+let wait_ended () =
+  let fut, set = Fut.create () in
+  on_event Ev.ended (fun _ -> set (Ok ())) ;
+  fut
+
+let play_all ?voice paragraphs =
+  let open Fut.Result_syntax in
+  let rec aux cur rest =
+    (* start generating the next one before playing the current one *)
+    let next, rest =
+      match rest with
+      | p :: rest ->
+          (Some (Tts.speak ?voice p), rest)
+      | [] ->
+          (None, [])
+    in
+    let* blob = cur in
+    let* () = play_blob blob in
+    let* () = wait_ended () in
+    match next with Some next -> aux next rest | _ -> Fut.ok ()
+  in
+  (* TODO: Maybe strings should be made similar length. Since we are only
+     queueing up one paragraph for generation *)
+  match paragraphs with
+  | [] ->
+      Fut.ok ()
+  | p :: rest ->
+      aux (Tts.speak ?voice p) rest
