@@ -109,9 +109,10 @@ main {
     margin-bottom: 1em;
 }
 #content {
-    width: 100%;
+    width: 60%;
     height: 100%;
     border: 0;
+    margin: auto;
 }
 .entry {
     padding: 10px 12px;
@@ -378,6 +379,10 @@ button,
     }
     body.reading header {
         display: none;
+    }
+    body.reading #content {
+        width: 100%;
+        margin: auto;
     }
 }
 
