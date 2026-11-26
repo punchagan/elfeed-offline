@@ -221,15 +221,24 @@ let listen_entry () =
   match open_entry with
   | None ->
       ()
-  | Some entry ->
-      let _ =
+  | Some entry -> (
+      (* Stop playing if already playing *)
+      let play_entry () =
         let open Fut.Result_syntax in
         let* paragraphs = Entry_content.content_paragraphs entry in
         set_status_msg "Generating audio using local TTS model ..." ;
+        State.state.playing <- Some entry.webid ;
         (* TODO: Show playing status *)
         [entry.title] @ paragraphs |> Player.play_all
       in
-      ()
+      match state.playing with
+      | Some playing_webid when playing_webid = entry.webid ->
+          Player.stop () ;
+          State.state.playing <- None
+      | _ ->
+          (* Stop the currently playing entry and start the new one *)
+          Player.stop () ;
+          play_entry () |> ignore )
 
 let browse_entry () =
   let open_entry =

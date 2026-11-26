@@ -21,7 +21,16 @@ let wait_ended () =
   on_event Ev.ended (fun _ -> set (Ok ())) ;
   fut
 
+let session = ref 0
+
+let stop () =
+  incr session ;
+  Media.El.pause (Lazy.force audio)
+
 let play_all ?voice paragraphs =
+  stop () ;
+  let me = !session in
+  let live () = !session = me in
   let open Fut.Result_syntax in
   let rec aux cur rest =
     (* start generating the next one before playing the current one *)
@@ -33,9 +42,11 @@ let play_all ?voice paragraphs =
           (None, [])
     in
     let* blob = cur in
-    let* () = play_blob blob in
-    let* () = wait_ended () in
-    match next with Some next -> aux next rest | _ -> Fut.ok ()
+    if not (live ()) then Fut.ok ()
+    else
+      let* () = play_blob blob in
+      let* () = wait_ended () in
+      match next with Some next when live () -> aux next rest | _ -> Fut.ok ()
   in
   (* TODO: Maybe strings should be made similar length. Since we are only
      queueing up one paragraph for generation *)
