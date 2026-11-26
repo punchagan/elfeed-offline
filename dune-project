@@ -13,16 +13,6 @@
 
 (documentation https://github.com/punchagan/elfeed-offline)
 
-(pin
- (url "git+https://github.com/punchagan/ocaml-uri#equal-pct-encoded")
- (package
-  (name uri)))
-
-(pin
- (url "git+https://github.com/punchagan/ocaml-uri#equal-pct-encoded")
- (package
-  (name uri-sexp)))
-
 (package
  (name elfeed-offline)
  (version 0.1.1)
@@ -36,8 +26,6 @@
   cohttp-lwt-unix
   lwt
   brr
-  uri
-  uri-sexp
   (alcotest :with-test)
   ptime
   astring
