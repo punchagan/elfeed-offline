@@ -25,6 +25,7 @@ module Config = struct
     ; "/js/app.js"
     ; (* Icons *)
       "/favicon.ico"
+    ; "/icons/icon-144x144.png"
     ; "/icons/icon-192x192.png"
     ; "/icons/icon-512x512.png"
     ; "/icons/icon-maskable-192x192.png"
