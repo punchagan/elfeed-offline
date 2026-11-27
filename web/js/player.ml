@@ -1,9 +1,13 @@
 open Brr
 module Media = Brr_io.Media
 
-let audio = lazy (Util.get_element_by_id_exn "tts-player" |> Media.El.of_el)
+type session = {chunks: string list; index: int; webid: string}
 
 let current_url = ref None
+
+let current : session option ref = ref None
+
+let audio = lazy (Util.get_element_by_id_exn "tts-player" |> Media.El.of_el)
 
 let play_blob blob =
   let audio = Lazy.force audio in
@@ -30,18 +34,20 @@ let wait_ended () =
   on_event Ev.ended (fun _ -> set (Ok ())) ;
   fut
 
-let session = ref 0
+let generation = ref 0
 
 let stop () =
-  incr session ;
+  incr generation ;
+  current := None ;
   Media_session.set_state "none" ;
   Media.El.pause (Lazy.force audio)
 
-let play_all ?finished_cb ?voice paragraphs =
+let play_all ?finished_cb ?voice ~webid paragraphs =
   stop () ;
+  current := Some {chunks= paragraphs; index= 0; webid} ;
   Media_session.set_state "playing" ;
-  let me = !session in
-  let live () = !session = me in
+  let me = !generation in
+  let live () = !generation = me in
   let open Fut.Result_syntax in
   let rec aux cur rest =
     (* start generating the next one before playing the current one *)

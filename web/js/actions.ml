@@ -226,21 +226,19 @@ let listen_entry () =
       let play_entry () =
         let open Fut.Result_syntax in
         let* paragraphs = Entry_content.content_paragraphs entry in
+        let chunks = [entry.title] @ paragraphs in
         set_status_msg "Generating audio using local TTS model ..." ;
-        State.state.playing <- Some entry.webid ;
         Player.on_event Ev.timeupdate (fun _ ->
             set_status_msg
               (Printf.sprintf "Playing audio for '%s' ..." entry.title) ) ;
         Media_session.set_metadata ~title:entry.title ~feed:entry.feed.title ;
-        [entry.title] @ paragraphs
-        |> Player.play_all ~finished_cb:(fun () ->
-            set_status_msg "Finished playing audio." ;
-            State.state.playing <- None )
+        chunks
+        |> Player.play_all ~webid:entry.webid ~finished_cb:(fun () ->
+            set_status_msg "Finished playing audio." )
       in
-      match state.playing with
-      | Some playing_webid when playing_webid = entry.webid ->
-          Player.stop () ;
-          State.state.playing <- None
+      match !Player.current with
+      | Some {webid; _} when webid = entry.webid ->
+          Player.stop ()
       | _ ->
           (* Stop the currently playing entry and start the new one *)
           Player.stop () ;
