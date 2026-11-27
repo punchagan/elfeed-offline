@@ -3,13 +3,22 @@ module Media = Brr_io.Media
 
 let audio = lazy (Util.get_element_by_id_exn "tts-player" |> Media.El.of_el)
 
+let current_url = ref None
+
 let play_blob blob =
   let audio = Lazy.force audio in
   let url_api = Jv.get Jv.global "URL" in
   let url =
     Jv.call url_api "createObjectURL" [|Blob.to_jv blob|] |> Jv.to_jstr
   in
-  Media.El.set_src audio url ; Media.El.play audio
+  Media.El.set_src audio url ;
+  ( match !current_url with
+  | Some old_url ->
+      ignore (Jv.call url_api "revokeObjectURL" [|Jv.of_jstr old_url|])
+  | None ->
+      () ) ;
+  current_url := Some url ;
+  Media.El.play audio
 
 let on_event event f =
   let target = El.as_target (Media.El.to_el (Lazy.force audio)) in
