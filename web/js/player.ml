@@ -48,8 +48,6 @@ let play_all ?voice paragraphs =
       let* () = wait_ended () in
       match next with Some next when live () -> aux next rest | _ -> Fut.ok ()
   in
-  (* TODO: Maybe strings should be made similar length. Since we are only
-     queueing up one paragraph for generation *)
   match paragraphs with
   | [] ->
       Fut.ok ()

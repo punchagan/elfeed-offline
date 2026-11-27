@@ -36,6 +36,7 @@
   actions
   keyboard_nav
   entry_content
+  text_processing
   tts
   player)
  (libraries brr astring str ptime ptime.clock uri elfeed_shared lwd brr-lwd))

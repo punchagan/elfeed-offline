@@ -1,5 +1,10 @@
 module OS = Test_offline_search
+module TP = Test_text_processing
 
 let () =
-  Alcotest.run "Elfeed Offline Search Tests"
-    [("Parse Date", OS.parse_date_tests); ("Parse Query", OS.parse_query_tests)]
+  Alcotest.run "Elfeed Offline Tests"
+    [ ("Offline Search: parse_date_tests", OS.parse_date_tests)
+    ; ("Offline Search: parse_query_tests", OS.parse_query_tests)
+    ; ("Entry content: split_paragraph_sentences", TP.test_split_sentences)
+    ; ("Entry content: equalize_chunk_lengths", TP.test_equalize_chunk_lengths)
+    ]
