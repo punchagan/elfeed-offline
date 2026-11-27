@@ -25,10 +25,12 @@ let session = ref 0
 
 let stop () =
   incr session ;
+  Media_session.set_state "none" ;
   Media.El.pause (Lazy.force audio)
 
 let play_all ?finished_cb ?voice paragraphs =
   stop () ;
+  Media_session.set_state "playing" ;
   let me = !session in
   let live () = !session = me in
   let open Fut.Result_syntax in
@@ -51,10 +53,12 @@ let play_all ?finished_cb ?voice paragraphs =
           aux next rest
       | _ ->
           (match finished_cb with Some cb -> cb () | _ -> ()) ;
-          Fut.ok ()
+          stop () ; Fut.ok ()
   in
   match paragraphs with
   | [] ->
       Fut.ok ()
   | p :: rest ->
+      Console.log
+        [Jstr.v (Printf.sprintf "Generating TTS for next paragraph: %s" p)] ;
       aux (Tts.speak ?voice p) rest

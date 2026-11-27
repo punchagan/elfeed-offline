@@ -231,6 +231,7 @@ let listen_entry () =
         Player.on_event Ev.timeupdate (fun _ ->
             set_status_msg
               (Printf.sprintf "Playing audio for '%s' ..." entry.title) ) ;
+        Media_session.set_metadata ~title:entry.title ~feed:entry.feed.title ;
         [entry.title] @ paragraphs
         |> Player.play_all ~finished_cb:(fun () ->
             set_status_msg "Finished playing audio." ;
