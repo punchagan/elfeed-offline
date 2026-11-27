@@ -12,9 +12,11 @@ module Config = struct
 
   let c_content = "content-v2" |> Jstr.v
 
+  let c_tts = "tts-v1" |> Jstr.v
+
   let c_tags = "tags-v1" |> Jstr.v
 
-  let caches = [c_shell; c_content; c_tags]
+  let caches = [c_shell; c_content; c_tags; c_tts]
 
   let shell =
     [ "/"
@@ -568,6 +570,17 @@ let on_fetch e =
        the cache for such cases by bumping up the version number. *)
     | s when Jstr.starts_with ~prefix:(Jstr.of_string "/elfeed/content") path ->
         let response = Fetch_strategy.cache_first request Config.c_content in
+        Fetch.Ev.respond_with e response
+    (* Vendored TTS assets. This wouldn't change until we update the vendored
+       code. In such cases, we invalidate the cache by bumping up the version
+       number. *)
+    | s
+      when Jstr.starts_with ~prefix:(Jstr.of_string "/tts/") path
+           || Jstr.starts_with ~prefix:(Jstr.of_string "/gradium/phonon") path
+           || Jstr.starts_with
+                ~prefix:(Jstr.of_string "/api/models/gradium/phonon")
+                path ->
+        let response = Fetch_strategy.cache_first request Config.c_tts in
         Fetch.Ev.respond_with e response
     (* Return cached response for /elfeed/search *)
     | s when Jstr.starts_with ~prefix:(Jstr.of_string "/elfeed/search") path ->

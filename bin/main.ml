@@ -2,7 +2,6 @@ module Proxy = Elfeed_offline.Proxy
 
 let main ~upstream ~port ~interface ~certificate_file ~key_file ~auth () =
   let open Dream in
-  (* TODO: service worker needs to cache assets *)
   let phonon_routes =
     List.filter_map
       (fun file ->
