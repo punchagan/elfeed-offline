@@ -27,7 +27,7 @@ let stop () =
   incr session ;
   Media.El.pause (Lazy.force audio)
 
-let play_all ?voice paragraphs =
+let play_all ?finished_cb ?voice paragraphs =
   stop () ;
   let me = !session in
   let live () = !session = me in
@@ -36,17 +36,22 @@ let play_all ?voice paragraphs =
     (* start generating the next one before playing the current one *)
     let next, rest =
       match rest with
-      | p :: rest ->
-          (Some (Tts.speak ?voice p), rest)
       | [] ->
           (None, [])
+      | p :: rest ->
+          (Some (Tts.speak ?voice p), rest)
     in
     let* blob = cur in
     if not (live ()) then Fut.ok ()
     else
       let* () = play_blob blob in
       let* () = wait_ended () in
-      match next with Some next when live () -> aux next rest | _ -> Fut.ok ()
+      match next with
+      | Some next when live () ->
+          aux next rest
+      | _ ->
+          (match finished_cb with Some cb -> cb () | _ -> ()) ;
+          Fut.ok ()
   in
   match paragraphs with
   | [] ->

@@ -228,8 +228,13 @@ let listen_entry () =
         let* paragraphs = Entry_content.content_paragraphs entry in
         set_status_msg "Generating audio using local TTS model ..." ;
         State.state.playing <- Some entry.webid ;
-        (* TODO: Show playing status *)
-        [entry.title] @ paragraphs |> Player.play_all
+        Player.on_event Ev.timeupdate (fun _ ->
+            set_status_msg
+              (Printf.sprintf "Playing audio for '%s' ..." entry.title) ) ;
+        [entry.title] @ paragraphs
+        |> Player.play_all ~finished_cb:(fun () ->
+            set_status_msg "Finished playing audio." ;
+            State.state.playing <- None )
       in
       match state.playing with
       | Some playing_webid when playing_webid = entry.webid ->
