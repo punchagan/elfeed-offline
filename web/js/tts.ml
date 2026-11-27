@@ -22,3 +22,24 @@ let speak ?voice text =
   in
   Fut.of_promise ~ok:Blob.of_jv
     (Jv.call tts "synthWav" [|Jv.of_string text; opts|])
+
+let speak_timed ?voice text =
+  let open Fut.Result_syntax in
+  let* tts = Lazy.force model in
+  let now () = Performance.now_ms G.performance in
+  let t0 = now () in
+  let* blob = speak ?voice text in
+  let t1 = now () in
+  let sample_rate = Jv.get tts "sampleRate" |> Jv.to_float in
+  let audio_s = float (Blob.byte_length blob - 44) /. (2. *. sample_rate) in
+  let gen_s = (t1 -. t0) /. 1000. in
+  Console.log
+    [ Jstr.v
+        (Printf.sprintf
+           "TTS generation took %.2f seconds for %.2f seconds audio (%.2fx \
+            real-time)"
+           gen_s audio_s (audio_s /. gen_s) ) ] ;
+  Fut.ok blob
+
+(* DEBUG: Use this to log the time it takes to generate TTS audio *)
+(* let speak = speak_timed *)
