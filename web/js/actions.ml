@@ -243,7 +243,14 @@ let listen_entry () =
       | _ ->
           (* Stop the currently playing entry and start the new one *)
           Player.stop () ;
-          play_entry () |> ignore )
+          Fut.await (play_entry ()) (function
+            | Ok () ->
+                ()
+            | Error (e : Jv.Error.t) ->
+                Console.log
+                  [ Jv.of_string
+                      (Printf.sprintf "Error playing entry: %s"
+                         (e |> Jv.Error.message |> Jstr.to_string) ) ] ) )
 
 let browse_entry () =
   let open_entry =
