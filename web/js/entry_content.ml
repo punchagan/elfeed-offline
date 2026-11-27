@@ -9,6 +9,9 @@ let paragraphs_of_html html =
   in
   let body = Jv.get doc "body" |> El.of_jv in
   (* TODO: Skip code blocks? *)
+  (* TODO: Replace image with alt/title text *)
+  (* TODO: List items need to be handled correctly. Maybe as separate sentences
+     or something. *)
   El.children body
   |> List.map (fun el -> El.text_content el |> Jstr.to_string)
   |> List.filter (fun s -> String.trim s <> "")

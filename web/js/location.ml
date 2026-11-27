@@ -10,7 +10,6 @@ let set_state_from_location_hash () =
   | None ->
       ()
   | Some v ->
-      (* TODO :Uri decode?? *)
       State.state.search_query <- Jstr.to_string v ) ;
   ( match Uri.Params.find (Jstr.v "webid") params with
   | None ->
