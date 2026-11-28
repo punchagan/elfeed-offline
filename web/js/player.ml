@@ -1,7 +1,12 @@
 open Brr
 module Media = Brr_io.Media
 
-type session = {chunks: string list; index: int; webid: string}
+type session =
+  { chunks: string list
+  ; webid: string
+  ; mutable index: int
+  ; on_finished: (unit -> unit) option
+  ; audio: (Blob.t, Jv.Error.t) result Fut.t option array }
 
 let current_url = ref None
 
@@ -24,56 +29,92 @@ let play_blob blob =
   current_url := Some url ;
   Media.El.play audio
 
-let on_event event f =
+let on_event ~event ~once f =
   let target = El.as_target (Media.El.to_el (Lazy.force audio)) in
-  let opts = Ev.listen_opts ~once:true () in
+  let opts = Ev.listen_opts ~once () in
   ignore (Ev.listen ~opts event f target)
 
-let wait_ended () =
-  let fut, set = Fut.create () in
-  on_event Ev.ended (fun _ -> set (Ok ())) ;
-  fut
-
-let generation = ref 0
+let pause () =
+  Media_session.set_state "paused" ;
+  Media.El.pause (Lazy.force audio)
 
 let stop () =
-  incr generation ;
   current := None ;
   Media_session.set_state "none" ;
   Media.El.pause (Lazy.force audio)
 
-let play_all ?finished_cb ?voice ~webid paragraphs =
+let get_audio_blob index =
+  match !current with
+  | Some {audio; chunks; _} when index >= 0 && index < Array.length audio -> (
+    match Array.get audio index with
+    | Some fut ->
+        fut
+    | None ->
+        let chunk = List.nth chunks index in
+        let fut = Tts.speak chunk in
+        Array.set audio index (Some fut) ;
+        fut )
+  | Some _ ->
+      Fut.error (Jv.Error.v (Jstr.v "Invalid chunk index"))
+  | None ->
+      Fut.error (Jv.Error.v (Jstr.v "No current session"))
+
+let is_current_session_index session index =
+  match !current with
+  | Some cur ->
+      cur == session && cur.index = index
+  | None ->
+      false
+
+let play_chunk index =
+  match !current with
+  | Some ({chunks; _} as cur) ->
+      let n = List.length chunks in
+      if index >= 0 && index < n then (
+        cur.index <- index ;
+        (* NOTE: We don't want to set media state to pause *)
+        Media.El.pause (Lazy.force audio) ;
+        let blob = get_audio_blob index in
+        (* Generate next chunk audio, if needed *)
+        if index + 1 < n then get_audio_blob (index + 1) |> ignore ;
+        Fut.await blob (function
+          | Ok blob ->
+              if is_current_session_index cur index then
+                play_blob blob |> ignore
+          | Error e ->
+              if is_current_session_index cur index then stop () ;
+              Console.log
+                [ Jv.of_string
+                    (Printf.sprintf "Error generating TTS audio: %s"
+                       (e |> Jv.Error.message |> Jstr.to_string) ) ] ) )
+      else Console.log [Jstr.v (Printf.sprintf "Invalid chunk index: %d" index)]
+  | None ->
+      ()
+
+let on_ended =
+ fun _evt ->
+  match !current with
+  | Some {index; chunks; on_finished; _} ->
+      let next_index = index + 1 in
+      if next_index < List.length chunks then play_chunk next_index
+      else (
+        (* Finished playing all chunks *)
+        stop () ;
+        match on_finished with Some cb -> cb () | None -> () )
+  | None ->
+      ()
+
+let setup_on_ended = lazy (on_event ~event:Ev.ended ~once:false on_ended)
+
+let listen ?finished_cb ~webid paragraphs =
+  Lazy.force setup_on_ended ;
   stop () ;
-  current := Some {chunks= paragraphs; index= 0; webid} ;
+  current :=
+    Some
+      { chunks= paragraphs
+      ; index= 0
+      ; webid
+      ; audio= Array.make (List.length paragraphs) None
+      ; on_finished= finished_cb } ;
   Media_session.set_state "playing" ;
-  let me = !generation in
-  let live () = !generation = me in
-  let open Fut.Result_syntax in
-  let rec aux cur rest =
-    (* start generating the next one before playing the current one *)
-    let next, rest =
-      match rest with
-      | [] ->
-          (None, [])
-      | p :: rest ->
-          (Some (Tts.speak ?voice p), rest)
-    in
-    let* blob = cur in
-    if not (live ()) then Fut.ok ()
-    else
-      let* () = play_blob blob in
-      let* () = wait_ended () in
-      match next with
-      | Some next when live () ->
-          aux next rest
-      | _ ->
-          (match finished_cb with Some cb -> cb () | _ -> ()) ;
-          stop () ; Fut.ok ()
-  in
-  match paragraphs with
-  | [] ->
-      Fut.ok ()
-  | p :: rest ->
-      Console.log
-        [Jstr.v (Printf.sprintf "Generating TTS for next paragraph: %s" p)] ;
-      aux (Tts.speak ?voice p) rest
+  play_chunk 0

@@ -222,22 +222,23 @@ let listen_entry () =
   | None ->
       ()
   | Some entry -> (
-      (* Stop playing if already playing *)
       let play_entry () =
         let open Fut.Result_syntax in
         let* paragraphs = Entry_content.content_paragraphs entry in
         let chunks = [entry.title] @ paragraphs in
         set_status_msg "Generating audio using local TTS model ..." ;
-        Player.on_event Ev.timeupdate (fun _ ->
+        Player.on_event ~event:Ev.timeupdate ~once:true (fun _ ->
             set_status_msg
               (Printf.sprintf "Playing audio for '%s' ..." entry.title) ) ;
         Media_session.set_metadata ~title:entry.title ~feed:entry.feed.title ;
         chunks
-        |> Player.play_all ~webid:entry.webid ~finished_cb:(fun () ->
+        |> Player.listen ~webid:entry.webid ~finished_cb:(fun () ->
             set_status_msg "Finished playing audio." )
+        |> Fut.ok
       in
       match !Player.current with
       | Some {webid; _} when webid = entry.webid ->
+          (* Stop playing if already playing *)
           Player.stop ()
       | _ ->
           (* Stop the currently playing entry and start the new one *)
