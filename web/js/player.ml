@@ -14,6 +14,19 @@ let current : session option ref = ref None
 
 let audio = lazy (Util.get_element_by_id_exn "tts-player" |> Media.El.of_el)
 
+(* Silent audio used to trick Android to continue playing audio with screen locked *)
+let keepalive =
+  lazy
+    (let el = El.v (Jstr.v "audio") [] in
+     let a = Media.El.of_el el in
+     let sr = 24000 in
+     let silence = Jv.new' (Jv.get Jv.global "Float32Array") [|Jv.of_int sr|] in
+     let wav = Jv.call Jv.global "phononEncodeWav" [|silence; Jv.of_int sr|] in
+     let url = Jv.call (Jv.get Jv.global "URL") "createObjectURL" [|wav|] in
+     Media.El.set_src a (Jv.to_jstr url) ;
+     Jv.set (Media.El.to_jv a) "loop" Jv.true' ;
+     a )
+
 let play_blob blob =
   let audio = Lazy.force audio in
   let url_api = Jv.get Jv.global "URL" in
@@ -36,11 +49,13 @@ let on_event ~event ~once f =
 
 let pause () =
   Media_session.set_state "paused" ;
+  Media.El.pause (Lazy.force keepalive) ;
   Media.El.pause (Lazy.force audio)
 
 let stop () =
   current := None ;
   Media_session.set_state "none" ;
+  Media.El.pause (Lazy.force keepalive) ;
   Media.El.pause (Lazy.force audio)
 
 let get_audio_blob index =
@@ -109,6 +124,16 @@ let setup_on_ended = lazy (on_event ~event:Ev.ended ~once:false on_ended)
 let listen ?finished_cb ~webid paragraphs =
   Lazy.force setup_on_ended ;
   stop () ;
+  Fut.await
+    (Lazy.force keepalive |> Media.El.play)
+    (function
+      | Ok () ->
+          ()
+      | Error e ->
+          Console.log
+            [ Jv.of_string
+                (Printf.sprintf "Error playing keepalive audio: %s"
+                   (e |> Jv.Error.message |> Jstr.to_string) ) ] ) ;
   current :=
     Some
       { chunks= paragraphs

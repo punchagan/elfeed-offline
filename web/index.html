@@ -418,8 +418,9 @@
     </script>
     <script src="/js/app.js"></script>
     <script type="module">
-      import { PhononTTS } from "/tts/index.js";
+      import { PhononTTS, encodeWav } from "/tts/index.js";
       window.PhononTTS = PhononTTS;
+      window.phononEncodeWav = encodeWav;
     </script>
   </body>
 </html>
