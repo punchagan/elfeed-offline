@@ -52,6 +52,11 @@ let pause () =
   Media.El.pause (Lazy.force keepalive) ;
   Media.El.pause (Lazy.force audio)
 
+let resume () =
+  Lazy.force audio |> Media.El.play |> ignore ;
+  Lazy.force keepalive |> Media.El.play |> ignore ;
+  Media_session.set_state "playing"
+
 let stop () =
   current := None ;
   Media_session.set_state "none" ;
@@ -119,10 +124,13 @@ let on_ended =
   | None ->
       ()
 
-let setup_on_ended = lazy (on_event ~event:Ev.ended ~once:false on_ended)
+let setup_handlers () =
+  on_event ~event:Ev.ended ~once:false on_ended ;
+  Media_session.on "pause" pause ;
+  Media_session.on "play" resume ;
+  ()
 
 let listen ?finished_cb ~webid paragraphs =
-  Lazy.force setup_on_ended ;
   stop () ;
   Fut.await
     (Lazy.force keepalive |> Media.El.play)

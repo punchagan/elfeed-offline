@@ -11,3 +11,8 @@ let set_metadata ~title ~feed =
   Jv.set (ms ()) "metadata" md
 
 let set_state s = Jv.set (ms ()) "playbackState" (Jv.of_string s)
+
+let on action f =
+  ignore
+    (Jv.call (ms ()) "setActionHandler"
+       [|Jv.of_string action; Jv.callback ~arity:1 (fun _ -> f ())|] )

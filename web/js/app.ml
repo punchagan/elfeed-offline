@@ -383,6 +383,7 @@ let setup_handlers () =
 
 let () =
   setup_handlers () ;
+  Player.setup_handlers () ;
   (* Mount sidebar results *)
   let results_el = get_element_by_id_exn "results" in
   mount_into results_el results_sidebar_doc ;
