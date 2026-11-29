@@ -5,6 +5,8 @@ type session =
   { chunks: string list
   ; webid: string
   ; mutable index: int
+  ; mutable paused: bool
+  ; mutable loaded: bool
   ; on_finished: (unit -> unit) option
   ; audio: (Blob.t, Jv.Error.t) result Fut.t option array }
 
@@ -48,20 +50,18 @@ let on_event ~event ~once f =
   ignore (Ev.listen ~opts event f target)
 
 let pause () =
+  (match !current with Some cur -> cur.paused <- true | None -> ()) ;
   Media_session.set_state "paused" ;
-  Media.El.pause (Lazy.force keepalive) ;
-  Media.El.pause (Lazy.force audio)
-
-let resume () =
-  Lazy.force audio |> Media.El.play |> ignore ;
-  Lazy.force keepalive |> Media.El.play |> ignore ;
-  Media_session.set_state "playing"
+  (* NOTE: the order of pausing here is important, otherwise the controls on
+     Android lock screen are lost on resuming after a pause. *)
+  Media.El.pause (Lazy.force audio) ;
+  Media.El.pause (Lazy.force keepalive)
 
 let stop () =
   current := None ;
   Media_session.set_state "none" ;
-  Media.El.pause (Lazy.force keepalive) ;
-  Media.El.pause (Lazy.force audio)
+  Media.El.pause (Lazy.force audio) ;
+  Media.El.pause (Lazy.force keepalive)
 
 let get_audio_blob index =
   match !current with
@@ -92,6 +92,7 @@ let play_chunk index =
       let n = List.length chunks in
       if index >= 0 && index < n then (
         cur.index <- index ;
+        cur.loaded <- false ;
         (* NOTE: We don't want to set media state to pause *)
         Media.El.pause (Lazy.force audio) ;
         let blob = get_audio_blob index in
@@ -99,8 +100,9 @@ let play_chunk index =
         if index + 1 < n then get_audio_blob (index + 1) |> ignore ;
         Fut.await blob (function
           | Ok blob ->
-              if is_current_session_index cur index then
-                play_blob blob |> ignore
+              if is_current_session_index cur index && not cur.paused then (
+                cur.loaded <- true ;
+                play_blob blob |> ignore )
           | Error e ->
               if is_current_session_index cur index then stop () ;
               Console.log
@@ -108,6 +110,17 @@ let play_chunk index =
                     (Printf.sprintf "Error generating TTS audio: %s"
                        (e |> Jv.Error.message |> Jstr.to_string) ) ] ) )
       else Console.log [Jstr.v (Printf.sprintf "Invalid chunk index: %d" index)]
+  | None ->
+      ()
+
+let resume () =
+  match !current with
+  | Some cur ->
+      cur.paused <- false ;
+      if not cur.loaded then play_chunk cur.index
+      else Lazy.force audio |> Media.El.play |> ignore ;
+      Lazy.force keepalive |> Media.El.play |> ignore ;
+      Media_session.set_state "playing"
   | None ->
       ()
 
@@ -147,6 +160,8 @@ let listen ?finished_cb ~webid paragraphs =
       { chunks= paragraphs
       ; index= 0
       ; webid
+      ; paused= false
+      ; loaded= false
       ; audio= Array.make (List.length paragraphs) None
       ; on_finished= finished_cb } ;
   Media_session.set_state "playing" ;
