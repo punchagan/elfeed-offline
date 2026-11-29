@@ -224,8 +224,7 @@ let listen_entry () =
   | Some entry -> (
       let play_entry () =
         let open Fut.Result_syntax in
-        let* paragraphs = Entry_content.content_paragraphs entry in
-        let chunks = [entry.title] @ paragraphs in
+        let* chunks = Entry_content.content_paragraphs entry in
         set_status_msg "Generating audio using local TTS model ..." ;
         Player.on_event ~event:Ev.timeupdate ~once:true (fun _ ->
             set_status_msg

@@ -23,4 +23,5 @@ let content_paragraphs (entry : State.entry) =
   let* html = Fetch.Response.as_body resp |> Fetch.Body.text in
   Fut.ok
     ( html |> Jstr.to_string |> paragraphs_of_html
+    |> (fun paragraphs -> Printf.sprintf "%s. " entry.title :: paragraphs)
     |> Text_processing.equalize_chunk_lengths )
