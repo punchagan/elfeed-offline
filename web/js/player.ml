@@ -124,6 +124,22 @@ let resume () =
   | None ->
       ()
 
+let prev () =
+  match !current with
+  | Some cur ->
+      let prev_index = cur.index - 1 in
+      if prev_index >= 0 then play_chunk prev_index
+  | None ->
+      ()
+
+let next () =
+  match !current with
+  | Some cur ->
+      let next_index = cur.index + 1 in
+      if next_index < List.length cur.chunks then play_chunk next_index
+  | None ->
+      ()
+
 let on_ended =
  fun _evt ->
   match !current with
@@ -141,6 +157,8 @@ let setup_handlers () =
   on_event ~event:Ev.ended ~once:false on_ended ;
   Media_session.on "pause" pause ;
   Media_session.on "play" resume ;
+  Media_session.on "nexttrack" next ;
+  Media_session.on "previoustrack" prev ;
   ()
 
 let listen ?finished_cb ~webid paragraphs =
