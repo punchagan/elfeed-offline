@@ -47,6 +47,21 @@ module PlaybackSpeed = struct
         set_speed (List.hd speeds)
 end
 
+module AutoPlay = struct
+  let storage = Storage.local G.window
+
+  let is_enabled () =
+    Storage.get_item storage (Jstr.v "autoplay")
+    |> Option.map Jstr.to_string |> Option.map bool_of_string
+    |> Option.value ~default:true
+
+  let toggle () =
+    let enabled = is_enabled () in
+    Storage.set_item storage (Jstr.v "autoplay")
+      (Jstr.v (string_of_bool (not enabled)))
+    |> ignore
+end
+
 (* Silent audio used to trick Android to continue playing audio with screen locked *)
 let keepalive =
   lazy
@@ -124,6 +139,9 @@ let render () =
       if entry_index >= List.length playlist - 1 then
         El.set_at At.Name.disabled (Some (Jstr.v "true")) next_entry_btn
       else El.set_at At.Name.disabled None next_entry_btn ;
+      (* Set autoplay switch to right position *)
+      let autoplay_switch = Util.get_element_by_id_exn "player-autoplay" in
+      El.set_prop El.Prop.checked (AutoPlay.is_enabled ()) autoplay_switch ;
       let location =
         if total > 0 then Printf.sprintf "%d / %d" (chunk_index + 1) total
         else ""
@@ -315,9 +333,8 @@ let on_ended =
   | Some {chunk_index; chunks; entry_index; playlist; _} ->
       let next_index = chunk_index + 1 in
       if next_index < List.length chunks then play_chunk next_index
-        (* Finished playing all chunks, play next entry *)
-      else if entry_index < List.length playlist - 1 then next_entry ()
-        (* Finished playing all entries, stop *)
+      else if AutoPlay.is_enabled () && entry_index < List.length playlist - 1
+      then next_entry ()
       else stop ()
   | None ->
       ()
@@ -355,4 +372,5 @@ let init () =
       render () ) ;
   hookup_handler "player-next-entry" next_entry ;
   hookup_handler "player-prev-entry" prev_entry ;
+  hookup_handler "player-autoplay" AutoPlay.toggle ;
   ()
