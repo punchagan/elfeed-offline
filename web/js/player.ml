@@ -221,6 +221,7 @@ let play_chunk index =
                 play_blob blob |> ignore )
           | Error e ->
               if is_current_session_index cur index then stop () ;
+              (* TODO: inform user? *)
               Console.log
                 [ Jv.of_string
                     (Printf.sprintf "Error generating TTS audio: %s"
@@ -270,6 +271,7 @@ let listen ~open_selected_entry ~playlist ~entry_index entry =
       | Ok () ->
           ()
       | Error e ->
+          (* TODO: inform user? *)
           Console.log
             [ Jv.of_string
                 (Printf.sprintf "Error playing keepalive audio: %s"
@@ -299,6 +301,7 @@ let listen ~open_selected_entry ~playlist ~entry_index entry =
           () )
     | Error e ->
         (match !current with Some cur when session == cur -> stop () | _ -> ()) ;
+        (* TODO: inform user *)
         Console.log
           [ Jv.of_string
               (Printf.sprintf "Error fetching entry content: %s"
