@@ -233,8 +233,8 @@ let listen_entry () =
       in
       match !Player.current with
       | Some {entry= entry_s; _} when entry_s.webid = entry.webid ->
-          (* Stop playing if already playing *)
-          Player.stop ()
+          (* Pause, if listen button clicked with same entry. *)
+          Player.pause ()
       | _ ->
           (* Stop the currently playing entry and start the new one *)
           Player.stop () ;
