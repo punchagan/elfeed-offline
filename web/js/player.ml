@@ -59,6 +59,22 @@ let render () =
       let title_el = Util.get_element_by_id_exn "player-title" in
       Util.set_text title_el entry.title ;
       let total = List.length chunks in
+      (* Disable prev button *)
+      if index = 0 then
+        El.set_at At.Name.disabled
+          (Some (Jstr.v "true"))
+          (Util.get_element_by_id_exn "player-prev")
+      else
+        El.set_at At.Name.disabled None
+          (Util.get_element_by_id_exn "player-prev") ;
+      (* Disable next button *)
+      if index >= total - 1 then
+        El.set_at At.Name.disabled
+          (Some (Jstr.v "true"))
+          (Util.get_element_by_id_exn "player-next")
+      else
+        El.set_at At.Name.disabled None
+          (Util.get_element_by_id_exn "player-next") ;
       let location = Printf.sprintf "%d / %d" (index + 1) total in
       let progress =
         match (paused, loaded) with
