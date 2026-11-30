@@ -5,7 +5,7 @@ module Media = Brr_io.Media
 type session =
   { entry: State.entry
   ; mutable chunks: string list
-  ; mutable index: int
+  ; mutable chunk_index: int
   ; mutable paused: bool
   ; mutable loaded: bool
   ; mutable audio: (Blob.t, Jv.Error.t) result Fut.t option array }
@@ -82,7 +82,7 @@ let render () =
   match !current with
   | None ->
       El.set_at At.Name.hidden (Some (Jstr.v "")) player_bar
-  | Some {chunks; index; paused; loaded; entry; _} ->
+  | Some {chunks; chunk_index; paused; loaded; entry; _} ->
       let title_el = Util.get_element_by_id_exn "player-title" in
       Util.set_text title_el entry.title ;
       let total = List.length chunks in
@@ -91,7 +91,7 @@ let render () =
       let speed = PlaybackSpeed.current_speed () in
       Util.set_text speed_el (Printf.sprintf "%gx" speed) ;
       (* Disable prev button *)
-      if index = 0 then
+      if chunk_index = 0 then
         El.set_at At.Name.disabled
           (Some (Jstr.v "true"))
           (Util.get_element_by_id_exn "player-prev")
@@ -99,7 +99,7 @@ let render () =
         El.set_at At.Name.disabled None
           (Util.get_element_by_id_exn "player-prev") ;
       (* Disable next button *)
-      if index >= total - 1 then
+      if chunk_index >= total - 1 then
         El.set_at At.Name.disabled
           (Some (Jstr.v "true"))
           (Util.get_element_by_id_exn "player-next")
@@ -107,7 +107,8 @@ let render () =
         El.set_at At.Name.disabled None
           (Util.get_element_by_id_exn "player-next") ;
       let location =
-        if total > 0 then Printf.sprintf "%d / %d" (index + 1) total else ""
+        if total > 0 then Printf.sprintf "%d / %d" (chunk_index + 1) total
+        else ""
       in
       let progress =
         match (paused, loaded) with
@@ -161,7 +162,7 @@ let get_audio_blob index =
 let is_current_session_index session index =
   match !current with
   | Some cur ->
-      cur == session && cur.index = index
+      cur == session && cur.chunk_index = index
   | None ->
       false
 
@@ -170,7 +171,7 @@ let play_chunk index =
   | Some ({chunks; _} as cur) ->
       let n = List.length chunks in
       if index >= 0 && index < n then (
-        cur.index <- index ;
+        cur.chunk_index <- index ;
         cur.loaded <- false ;
         (* NOTE: We don't want to set media state to pause *)
         Media.El.pause (Lazy.force audio) ;
@@ -198,7 +199,7 @@ let resume () =
   ( match !current with
   | Some cur ->
       cur.paused <- false ;
-      if not cur.loaded then play_chunk cur.index
+      if not cur.loaded then play_chunk cur.chunk_index
       else Lazy.force audio |> Media.El.play |> ignore ;
       Lazy.force keepalive |> Media.El.play |> ignore ;
       Media_session.set_state "playing"
@@ -209,7 +210,7 @@ let resume () =
 let prev () =
   match !current with
   | Some cur ->
-      let prev_index = cur.index - 1 in
+      let prev_index = cur.chunk_index - 1 in
       if prev_index >= 0 then play_chunk prev_index
   | None ->
       ()
@@ -217,7 +218,7 @@ let prev () =
 let next () =
   match !current with
   | Some cur ->
-      let next_index = cur.index + 1 in
+      let next_index = cur.chunk_index + 1 in
       if next_index < List.length cur.chunks then play_chunk next_index
   | None ->
       ()
@@ -225,8 +226,8 @@ let next () =
 let on_ended =
  fun _evt ->
   match !current with
-  | Some {index; chunks; _} ->
-      let next_index = index + 1 in
+  | Some {chunk_index; chunks; _} ->
+      let next_index = chunk_index + 1 in
       if next_index < List.length chunks then play_chunk next_index
       else
         (* Finished playing all chunks *)
@@ -273,7 +274,12 @@ let listen entry =
                 (Printf.sprintf "Error playing keepalive audio: %s"
                    (e |> Jv.Error.message |> Jstr.to_string) ) ] ) ;
   let session =
-    {chunks= []; index= 0; entry; paused= false; loaded= false; audio= [||]}
+    { chunks= []
+    ; chunk_index= 0
+    ; entry
+    ; paused= false
+    ; loaded= false
+    ; audio= [||] }
   in
   current := Some session ;
   Media_session.set_state "playing" ;
