@@ -16,6 +16,8 @@ let current : session option ref = ref None
 
 let audio = lazy (Util.get_element_by_id_exn "tts-player" |> Media.El.of_el)
 
+let player_bar = lazy (Util.get_element_by_id_exn "player-bar")
+
 (* Silent audio used to trick Android to continue playing audio with screen locked *)
 let keepalive =
   lazy
@@ -49,19 +51,44 @@ let on_event ~event ~once f =
   let opts = Ev.listen_opts ~once () in
   ignore (Ev.listen ~opts event f target)
 
+let render () =
+  let player_bar = Lazy.force player_bar in
+  match !current with
+  | None ->
+      El.set_at At.Name.hidden (Some (Jstr.v "")) player_bar
+  | Some {chunks; index; paused; loaded; _} ->
+      let total = List.length chunks in
+      let location = Printf.sprintf "%d / %d" (index + 1) total in
+      let progress =
+        match (paused, loaded) with
+        | true, _ ->
+            Printf.sprintf "%s (paused)" location
+        | false, true ->
+            Printf.sprintf "%s (playing)" location
+        | false, false ->
+            Printf.sprintf "%s (loading...)" location
+      in
+      El.set_class (Jstr.v "paused") paused player_bar ;
+      let progress_el = Util.get_element_by_id_exn "player-position" in
+      Util.set_text progress_el progress ;
+      El.set_at At.Name.hidden None player_bar ;
+      ()
+
 let pause () =
   (match !current with Some cur -> cur.paused <- true | None -> ()) ;
   Media_session.set_state "paused" ;
   (* NOTE: the order of pausing here is important, otherwise the controls on
      Android lock screen are lost on resuming after a pause. *)
   Media.El.pause (Lazy.force audio) ;
-  Media.El.pause (Lazy.force keepalive)
+  Media.El.pause (Lazy.force keepalive) ;
+  render ()
 
 let stop () =
   current := None ;
   Media_session.set_state "none" ;
   Media.El.pause (Lazy.force audio) ;
-  Media.El.pause (Lazy.force keepalive)
+  Media.El.pause (Lazy.force keepalive) ;
+  render ()
 
 let get_audio_blob index =
   match !current with
@@ -87,7 +114,7 @@ let is_current_session_index session index =
       false
 
 let play_chunk index =
-  match !current with
+  ( match !current with
   | Some ({chunks; _} as cur) ->
       let n = List.length chunks in
       if index >= 0 && index < n then (
@@ -102,6 +129,7 @@ let play_chunk index =
           | Ok blob ->
               if is_current_session_index cur index && not cur.paused then (
                 cur.loaded <- true ;
+                render () ;
                 play_blob blob |> ignore )
           | Error e ->
               if is_current_session_index cur index then stop () ;
@@ -111,10 +139,11 @@ let play_chunk index =
                        (e |> Jv.Error.message |> Jstr.to_string) ) ] ) )
       else Console.log [Jstr.v (Printf.sprintf "Invalid chunk index: %d" index)]
   | None ->
-      ()
+      () ) ;
+  render ()
 
 let resume () =
-  match !current with
+  ( match !current with
   | Some cur ->
       cur.paused <- false ;
       if not cur.loaded then play_chunk cur.index
@@ -122,7 +151,8 @@ let resume () =
       Lazy.force keepalive |> Media.El.play |> ignore ;
       Media_session.set_state "playing"
   | None ->
-      ()
+      () ) ;
+  render ()
 
 let prev () =
   match !current with
@@ -153,12 +183,26 @@ let on_ended =
   | None ->
       ()
 
-let setup_handlers () =
+let hookup_handler btn handler =
+  let btn_el = Util.get_element_by_id_exn btn in
+  Ev.listen Ev.click (fun _evt -> handler ()) (El.as_target btn_el) |> ignore
+
+let init () =
+  render () ;
   on_event ~event:Ev.ended ~once:false on_ended ;
   Media_session.on "pause" pause ;
   Media_session.on "play" resume ;
   Media_session.on "nexttrack" next ;
   Media_session.on "previoustrack" prev ;
+  hookup_handler "player-next" next ;
+  hookup_handler "player-prev" prev ;
+  hookup_handler "player-stop" stop ;
+  hookup_handler "player-toggle" (fun () ->
+      match !current with
+      | Some cur ->
+          if cur.paused then resume () else pause ()
+      | None ->
+          () ) ;
   ()
 
 let listen ?finished_cb ~webid paragraphs =
