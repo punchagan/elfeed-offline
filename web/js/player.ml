@@ -155,8 +155,7 @@ let render () =
         | false, false ->
             Printf.sprintf "%s · %s (loading...)" entry.feed.title location
       in
-      Media_session.set_metadata ~title:entry.title
-        ~feed:(Printf.sprintf "%s · %s" entry.feed.title location) ;
+      Media_session.set_metadata ~title:entry.title ~feed:entry.feed.title ;
       El.set_class (Jstr.v "paused") paused player_bar ;
       let progress_el = Util.get_element_by_id_exn "player-position" in
       Util.set_text progress_el progress ;
@@ -356,8 +355,8 @@ let init () =
   on_event ~event:Ev.ended ~once:false on_ended ;
   Media_session.on "pause" pause ;
   Media_session.on "play" resume ;
-  Media_session.on "nexttrack" next ;
-  Media_session.on "previoustrack" prev ;
+  Media_session.on "nexttrack" next_entry ;
+  Media_session.on "previoustrack" prev_entry ;
   hookup_handler "player-next" next ;
   hookup_handler "player-prev" prev ;
   hookup_handler "player-stop" stop ;
