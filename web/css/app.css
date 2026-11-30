@@ -438,6 +438,12 @@ button,
       gap: 12px;
       font-size: 13px;
   }
+  @media (max-width: 800px) {
+      .player-info {
+          flex-direction: column;
+          gap: 4px;
+      }
+  }
   #player-title {
       overflow: hidden;
       white-space: nowrap;
@@ -481,7 +487,7 @@ button,
 
   /* Make room for the bar while it is showing */
   :root {
-      --player-height: 90px;
+      --player-height: 110px;
   }
   body:not(:has(#player-bar:not([hidden]))) {
       --player-height: 0px;
