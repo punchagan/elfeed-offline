@@ -3,12 +3,12 @@ module Storage = Brr_io.Storage
 module Media = Brr_io.Media
 
 type session =
-  { chunks: string list
-  ; entry: State.entry
+  { entry: State.entry
+  ; mutable chunks: string list
   ; mutable index: int
   ; mutable paused: bool
   ; mutable loaded: bool
-  ; audio: (Blob.t, Jv.Error.t) result Fut.t option array }
+  ; mutable audio: (Blob.t, Jv.Error.t) result Fut.t option array }
 
 let current_url = ref None
 
@@ -106,7 +106,9 @@ let render () =
       else
         El.set_at At.Name.disabled None
           (Util.get_element_by_id_exn "player-next") ;
-      let location = Printf.sprintf "%d / %d" (index + 1) total in
+      let location =
+        if total > 0 then Printf.sprintf "%d / %d" (index + 1) total else ""
+      in
       let progress =
         match (paused, loaded) with
         | true, _ ->
@@ -258,8 +260,8 @@ let init () =
       render () ) ;
   ()
 
-let listen ~entry paragraphs =
-  stop () ;
+let listen entry =
+  Media.El.pause (Lazy.force audio) ;
   Fut.await
     (Lazy.force keepalive |> Media.El.play)
     (function
@@ -270,13 +272,24 @@ let listen ~entry paragraphs =
             [ Jv.of_string
                 (Printf.sprintf "Error playing keepalive audio: %s"
                    (e |> Jv.Error.message |> Jstr.to_string) ) ] ) ;
-  current :=
-    Some
-      { chunks= paragraphs
-      ; index= 0
-      ; entry
-      ; paused= false
-      ; loaded= false
-      ; audio= Array.make (List.length paragraphs) None } ;
+  let session =
+    {chunks= []; index= 0; entry; paused= false; loaded= false; audio= [||]}
+  in
+  current := Some session ;
   Media_session.set_state "playing" ;
-  play_chunk 0
+  render () ;
+  Fut.await (Entry_content.content_paragraphs entry) (function
+    | Ok chunks -> (
+      match !current with
+      | Some cur when session == cur ->
+          cur.chunks <- chunks ;
+          cur.audio <- Array.make (List.length chunks) None ;
+          play_chunk 0
+      | _ ->
+          () )
+    | Error e ->
+        (match !current with Some cur when session == cur -> stop () | _ -> ()) ;
+        Console.log
+          [ Jv.of_string
+              (Printf.sprintf "Error fetching entry content: %s"
+                 (e |> Jv.Error.message |> Jstr.to_string) ) ] )

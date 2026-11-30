@@ -222,26 +222,13 @@ let listen_entry () =
   | None ->
       ()
   | Some entry -> (
-      let play_entry () =
-        let open Fut.Result_syntax in
-        let* chunks = Entry_content.content_paragraphs entry in
-        chunks |> Player.listen ~entry |> Fut.ok
-      in
-      match !Player.current with
-      | Some {entry= entry_s; _} when entry_s.webid = entry.webid ->
-          (* Pause, if listen button clicked with same entry. *)
-          Player.pause ()
-      | _ ->
-          (* Stop the currently playing entry and start the new one *)
-          Player.stop () ;
-          Fut.await (play_entry ()) (function
-            | Ok () ->
-                ()
-            | Error (e : Jv.Error.t) ->
-                Console.log
-                  [ Jv.of_string
-                      (Printf.sprintf "Error playing entry: %s"
-                         (e |> Jv.Error.message |> Jstr.to_string) ) ] ) )
+    match !Player.current with
+    | Some {entry= entry_s; _} when entry_s.webid = entry.webid ->
+        (* Pause, if listen button clicked with same entry. *)
+        Player.pause ()
+    | _ ->
+        (* Listen to the new entry. *)
+        Player.listen entry )
 
 let browse_entry () =
   let open_entry =
