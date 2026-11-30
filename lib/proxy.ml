@@ -16,6 +16,16 @@ let wrapped_html html =
         :root {
             color-scheme: light dark;
         }
+        body {
+            margin: 0 auto;
+            max-width: 60%%;
+        }
+        @media (max-width: 600px) {
+            body {
+                max-width: none;
+                padding: 0 8px;
+            }
+        }
         img {
             max-width: 100%%;
             height: auto;
