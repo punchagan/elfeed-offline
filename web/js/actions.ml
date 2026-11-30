@@ -229,10 +229,7 @@ let listen_entry () =
         Player.on_event ~event:Ev.timeupdate ~once:true (fun _ ->
             set_status_msg
               (Printf.sprintf "Playing audio for '%s' ..." entry.title) ) ;
-        chunks
-        |> Player.listen ~entry ~finished_cb:(fun () ->
-            set_status_msg "Finished playing audio." )
-        |> Fut.ok
+        chunks |> Player.listen ~entry |> Fut.ok
       in
       match !Player.current with
       | Some {entry= entry_s; _} when entry_s.webid = entry.webid ->

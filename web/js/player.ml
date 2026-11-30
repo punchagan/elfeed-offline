@@ -7,7 +7,6 @@ type session =
   ; mutable index: int
   ; mutable paused: bool
   ; mutable loaded: bool
-  ; on_finished: (unit -> unit) option
   ; audio: (Blob.t, Jv.Error.t) result Fut.t option array }
 
 let current_url = ref None
@@ -177,13 +176,12 @@ let next () =
 let on_ended =
  fun _evt ->
   match !current with
-  | Some {index; chunks; on_finished; _} ->
+  | Some {index; chunks; _} ->
       let next_index = index + 1 in
       if next_index < List.length chunks then play_chunk next_index
-      else (
+      else
         (* Finished playing all chunks *)
-        stop () ;
-        match on_finished with Some cb -> cb () | None -> () )
+        stop ()
   | None ->
       ()
 
@@ -209,7 +207,7 @@ let init () =
           () ) ;
   ()
 
-let listen ?finished_cb ~entry paragraphs =
+let listen ~entry paragraphs =
   stop () ;
   Fut.await
     (Lazy.force keepalive |> Media.El.play)
@@ -228,7 +226,6 @@ let listen ?finished_cb ~entry paragraphs =
       ; entry
       ; paused= false
       ; loaded= false
-      ; audio= Array.make (List.length paragraphs) None
-      ; on_finished= finished_cb } ;
+      ; audio= Array.make (List.length paragraphs) None } ;
   Media_session.set_state "playing" ;
   play_chunk 0
