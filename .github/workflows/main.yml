@@ -32,7 +32,7 @@ jobs:
       - name: Install vendored JS dependencies
         run: npm ci --prefix web/vendor
       - name: Use dune
-        uses: ocaml-dune/setup-dune@v1
+        uses: ocaml-dune/setup-dune@v2
         with:
           steps: "install-dune install-depexts build runtest"
       - name: Generate sample data
