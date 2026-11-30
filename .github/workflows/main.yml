@@ -29,6 +29,8 @@ jobs:
         with:
           path: _build
           key: build-dir-${{ runner.os }}-${{ hashFiles('dune-project') }}
+      - name: Install vendored JS dependencies
+        run: npm ci --prefix web/vendor
       - name: Use dune
         uses: ocaml-dune/setup-dune@v1
         with:

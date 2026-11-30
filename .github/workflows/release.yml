@@ -25,6 +25,8 @@ jobs:
             name: x86_64-linux-gnu
     steps:
       - uses: actions/checkout@v6
+      - name: Install vendored JS dependencies
+        run: npm ci --prefix web/vendor
       - uses: ocaml-dune/setup-dune@v2
       - name: Build the project and create a release tarball
         run: ./scripts/release.sh ${{ matrix.name }} ${{ github.ref_name }}
