@@ -39,6 +39,9 @@ jobs:
         if: ${{ matrix.runs-on == 'ubuntu-latest' }}
         run: |
           dune exec -- elfeed-offline-generate-sample
+          # Copy phonon-tts code for serving on static site
+          mv web/vendor/node_modules/phonon-tts/ web/tts/
+          rm -rf web/vendor/
           echo "elfeed-offline.muse-amuse.in" > web/CNAME
       - name: Upload web/ to GitHub Pages
         if: ${{ matrix.runs-on == 'ubuntu-latest' }}
