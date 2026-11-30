@@ -225,10 +225,6 @@ let listen_entry () =
       let play_entry () =
         let open Fut.Result_syntax in
         let* chunks = Entry_content.content_paragraphs entry in
-        set_status_msg "Generating audio using local TTS model ..." ;
-        Player.on_event ~event:Ev.timeupdate ~once:true (fun _ ->
-            set_status_msg
-              (Printf.sprintf "Playing audio for '%s' ..." entry.title) ) ;
         chunks |> Player.listen ~entry |> Fut.ok
       in
       match !Player.current with
