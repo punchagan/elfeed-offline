@@ -5,6 +5,7 @@ module Media = Brr_io.Media
 type session =
   { entry: State.entry
   ; playlist: State.entry list
+  ; open_selected_entry: unit -> unit
   ; mutable entry_index: int
   ; mutable chunks: string list
   ; mutable chunk_index: int
@@ -244,7 +245,7 @@ let hookup_handler btn handler =
   let btn_el = Util.get_element_by_id_exn btn in
   Ev.listen Ev.click (fun _evt -> handler ()) (El.as_target btn_el) |> ignore
 
-let listen ~playlist ~entry_index entry =
+let listen ~open_selected_entry ~playlist ~entry_index entry =
   Media.El.pause (Lazy.force audio) ;
   Fut.await
     (Lazy.force keepalive |> Media.El.play)
@@ -260,6 +261,7 @@ let listen ~playlist ~entry_index entry =
     { chunks= []
     ; chunk_index= 0
     ; entry
+    ; open_selected_entry
     ; playlist
     ; entry_index
     ; paused= false
@@ -291,7 +293,8 @@ let next_entry () =
       let next_index = cur.entry_index + 1 in
       if next_index < List.length cur.playlist then
         let next_entry = List.nth cur.playlist next_index in
-        listen ~playlist:cur.playlist ~entry_index:next_index next_entry
+        listen ~open_selected_entry:cur.open_selected_entry
+          ~playlist:cur.playlist ~entry_index:next_index next_entry
   | None ->
       ()
 
@@ -301,7 +304,8 @@ let prev_entry () =
       let prev_index = cur.entry_index - 1 in
       if prev_index >= 0 then
         let prev_entry = List.nth cur.playlist prev_index in
-        listen ~playlist:cur.playlist ~entry_index:prev_index prev_entry
+        listen ~open_selected_entry:cur.open_selected_entry
+          ~playlist:cur.playlist ~entry_index:prev_index prev_entry
   | None ->
       ()
 
@@ -320,6 +324,17 @@ let on_ended =
 
 let init () =
   render () ;
+  let title_el = Util.get_element_by_id_exn "player-title" in
+  Ev.listen Ev.click
+    (fun _evt ->
+      match !current with
+      | Some cur ->
+          State.state.selected_index <- Some cur.entry_index ;
+          cur.open_selected_entry ()
+      | None ->
+          () )
+    (El.as_target title_el)
+  |> ignore ;
   PlaybackSpeed.set_speed (PlaybackSpeed.current_speed ()) ;
   on_event ~event:Ev.ended ~once:false on_ended ;
   Media_session.on "pause" pause ;

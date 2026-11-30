@@ -238,7 +238,7 @@ let listen_entry () =
           (* If entry not in playlist, 'next' is first playlist entry *)
           |> Option.value ~default:(-1)
         in
-        Player.listen ~playlist ~entry_index entry )
+        Player.listen ~open_selected_entry ~playlist ~entry_index entry )
 
 let browse_entry () =
   let open_entry =
