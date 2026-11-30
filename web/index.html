@@ -407,6 +407,74 @@
       </section>
       <audio id="tts-player" hidden></audio>
     </main>
+    <div id="player-bar" hidden>
+      <div class="player-info">
+        <span id="player-title"></span>
+        <span id="player-position" class="muted"></span>
+      </div>
+      <div class="player-buttons">
+        <button
+          id="player-prev-entry"
+          title="Previous entry"
+          aria-label="Previous entry"
+          disabled
+        >
+          <svg viewBox="0 0 24 24">
+            <polygon points="19 20 9 12 19 4 19 20" />
+            <line x1="5" x2="5" y1="19" y2="5" />
+          </svg>
+        </button>
+
+        <button
+          id="player-prev"
+          title="Previous chunk"
+          aria-label="Previous chunk"
+        >
+          <svg viewBox="0 0 24 24">
+            <polygon points="11 19 2 12 11 5 11 19" />
+            <polygon points="22 19 13 12 22 5 22 19" />
+          </svg>
+        </button>
+
+        <button
+          id="player-toggle"
+          title="Play or pause"
+          aria-label="Play or pause"
+        >
+          <svg class="icon-play" viewBox="0 0 24 24">
+            <polygon points="6 3 20 12 6 21 6 3" />
+          </svg>
+          <svg class="icon-pause" viewBox="0 0 24 24">
+            <rect x="6" y="4" width="4" height="16" rx="1" />
+            <rect x="14" y="4" width="4" height="16" rx="1" />
+          </svg>
+        </button>
+        <button id="player-next" title="Next chunk" aria-label="Next chunk">
+          <svg viewBox="0 0 24 24">
+            <polygon points="13 19 22 12 13 5 13 19" />
+            <polygon points="2 19 11 12 2 5 2 19" />
+          </svg>
+        </button>
+        <button
+          id="player-next-entry"
+          title="Next entry"
+          aria-label="Next entry"
+          disabled
+        >
+          <svg viewBox="0 0 24 24">
+            <polygon points="5 4 15 12 5 20 5 4" />
+            <line x1="19" x2="19" y1="5" y2="19" />
+          </svg>
+        </button>
+        <button id="player-speed" title="Playback speed">1×</button>
+        <button id="player-stop" title="Stop" aria-label="Stop">
+          <svg viewBox="0 0 24 24">
+            <path d="M18 6 6 18" />
+            <path d="m6 6 12 12" />
+          </svg>
+        </button>
+      </div>
+    </div>
 
     <script>
       if ("serviceWorker" in navigator) {

@@ -418,3 +418,87 @@ button,
     font-size: 0.85rem;
     opacity: 0.6;
 }
+
+  /* Player bar */
+  #player-bar {
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      height: var(--player-height);
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      gap: 8px;
+      padding: 8px 12px;
+      border-top: 1px solid #ccc;
+      background: Canvas;
+  }
+  #player-bar[hidden] {
+      display: none;
+  }
+  .player-info {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      font-size: 13px;
+  }
+  #player-title {
+      overflow: hidden;
+      white-space: nowrap;
+      text-overflow: ellipsis;
+  }
+  #player-position {
+      white-space: nowrap;
+  }
+  .player-buttons {
+      display: flex;
+      justify-content: center;
+      gap: 6px;
+  }
+  .player-buttons button {
+      min-width: 40px;
+      height: 44px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+  }
+  .player-buttons button:disabled {
+      opacity: 0.35;
+      cursor: default;
+  }
+  .player-buttons svg {
+      width: 22px;
+      height: 22px;
+      fill: none;
+      stroke: currentColor;
+      stroke-width: 2;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+  }
+  #player-bar .icon-play,
+  #player-bar.paused .icon-pause {
+      display: none;
+  }
+  #player-bar.paused .icon-play {
+      display: block;
+  }
+
+  /* Make room for the bar while it is showing */
+  :root {
+      --player-height: 90px;
+  }
+  body:not(:has(#player-bar:not([hidden]))) {
+      --player-height: 0px;
+  }
+  main,
+  #results {
+      height: calc(100vh - var(--top-section-height) - var(--player-height));
+  }
+  @media (max-width: 800px) {
+      body.reading #reader {
+          height: calc(
+              100vh - var(--top-section-height) + 43px - var(--player-height)
+          );
+      }
+  }
