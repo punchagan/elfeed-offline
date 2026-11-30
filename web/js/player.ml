@@ -3,7 +3,7 @@ module Media = Brr_io.Media
 
 type session =
   { chunks: string list
-  ; webid: string
+  ; entry: State.entry
   ; mutable index: int
   ; mutable paused: bool
   ; mutable loaded: bool
@@ -56,18 +56,22 @@ let render () =
   match !current with
   | None ->
       El.set_at At.Name.hidden (Some (Jstr.v "")) player_bar
-  | Some {chunks; index; paused; loaded; _} ->
+  | Some {chunks; index; paused; loaded; entry; _} ->
+      let title_el = Util.get_element_by_id_exn "player-title" in
+      Util.set_text title_el entry.title ;
       let total = List.length chunks in
       let location = Printf.sprintf "%d / %d" (index + 1) total in
       let progress =
         match (paused, loaded) with
         | true, _ ->
-            Printf.sprintf "%s (paused)" location
+            Printf.sprintf "%s · %s (paused)" entry.feed.title location
         | false, true ->
-            Printf.sprintf "%s (playing)" location
+            Printf.sprintf "%s · %s (playing)" entry.feed.title location
         | false, false ->
-            Printf.sprintf "%s (loading...)" location
+            Printf.sprintf "%s · %s (loading...)" entry.feed.title location
       in
+      Media_session.set_metadata ~title:entry.title
+        ~feed:(Printf.sprintf "%s · %s" entry.feed.title location) ;
       El.set_class (Jstr.v "paused") paused player_bar ;
       let progress_el = Util.get_element_by_id_exn "player-position" in
       Util.set_text progress_el progress ;
@@ -205,7 +209,7 @@ let init () =
           () ) ;
   ()
 
-let listen ?finished_cb ~webid paragraphs =
+let listen ?finished_cb ~entry paragraphs =
   stop () ;
   Fut.await
     (Lazy.force keepalive |> Media.El.play)
@@ -221,7 +225,7 @@ let listen ?finished_cb ~webid paragraphs =
     Some
       { chunks= paragraphs
       ; index= 0
-      ; webid
+      ; entry
       ; paused= false
       ; loaded= false
       ; audio= Array.make (List.length paragraphs) None
