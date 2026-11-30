@@ -1,4 +1,5 @@
 open Brr
+module Storage = Brr_io.Storage
 module Media = Brr_io.Media
 
 type session =
@@ -16,6 +17,32 @@ let current : session option ref = ref None
 let audio = lazy (Util.get_element_by_id_exn "tts-player" |> Media.El.of_el)
 
 let player_bar = lazy (Util.get_element_by_id_exn "player-bar")
+
+module PlaybackSpeed = struct
+  let storage = Storage.local G.window
+
+  let speeds = [0.75; 1.0; 1.25; 1.5; 1.75; 2.0; 2.25; 2.5]
+
+  let current_speed () =
+    Storage.get_item storage (Jstr.v "playback_speed")
+    |> Option.map Jstr.to_float |> Option.value ~default:1.0
+
+  let set_speed speed =
+    Storage.set_item storage (Jstr.v "playback_speed")
+      (Jstr.v (string_of_float speed))
+    |> ignore ;
+    Media.El.set_playback_rate (Lazy.force audio) speed ;
+    Media.El.set_default_playback_rate (Lazy.force audio) speed
+
+  let next_speed () =
+    let current_speed = current_speed () in
+    let spd = List.find_opt (fun s -> s > current_speed) speeds in
+    match spd with
+    | Some next ->
+        set_speed next
+    | None ->
+        set_speed (List.hd speeds)
+end
 
 (* Silent audio used to trick Android to continue playing audio with screen locked *)
 let keepalive =
@@ -59,6 +86,10 @@ let render () =
       let title_el = Util.get_element_by_id_exn "player-title" in
       Util.set_text title_el entry.title ;
       let total = List.length chunks in
+      (* Display playback speed *)
+      let speed_el = Util.get_element_by_id_exn "player-speed" in
+      let speed = PlaybackSpeed.current_speed () in
+      Util.set_text speed_el (Printf.sprintf "%gx" speed) ;
       (* Disable prev button *)
       if index = 0 then
         El.set_at At.Name.disabled
@@ -207,6 +238,7 @@ let hookup_handler btn handler =
 
 let init () =
   render () ;
+  PlaybackSpeed.set_speed (PlaybackSpeed.current_speed ()) ;
   on_event ~event:Ev.ended ~once:false on_ended ;
   Media_session.on "pause" pause ;
   Media_session.on "play" resume ;
@@ -221,6 +253,9 @@ let init () =
           if cur.paused then resume () else pause ()
       | None ->
           () ) ;
+  hookup_handler "player-speed" (fun () ->
+      PlaybackSpeed.next_speed () ;
+      render () ) ;
   ()
 
 let listen ~entry paragraphs =
