@@ -4,6 +4,8 @@ module Media = Brr_io.Media
 
 type session =
   { entry: State.entry
+  ; playlist: State.entry list
+  ; mutable entry_index: int
   ; mutable chunks: string list
   ; mutable chunk_index: int
   ; mutable paused: bool
@@ -82,7 +84,8 @@ let render () =
   match !current with
   | None ->
       El.set_at At.Name.hidden (Some (Jstr.v "")) player_bar
-  | Some {chunks; chunk_index; paused; loaded; entry; _} ->
+  | Some {chunks; chunk_index; paused; loaded; entry; entry_index; playlist; _}
+    ->
       let title_el = Util.get_element_by_id_exn "player-title" in
       Util.set_text title_el entry.title ;
       let total = List.length chunks in
@@ -90,7 +93,7 @@ let render () =
       let speed_el = Util.get_element_by_id_exn "player-speed" in
       let speed = PlaybackSpeed.current_speed () in
       Util.set_text speed_el (Printf.sprintf "%gx" speed) ;
-      (* Disable prev button *)
+      (* Disable prev chunk button *)
       if chunk_index = 0 then
         El.set_at At.Name.disabled
           (Some (Jstr.v "true"))
@@ -98,7 +101,7 @@ let render () =
       else
         El.set_at At.Name.disabled None
           (Util.get_element_by_id_exn "player-prev") ;
-      (* Disable next button *)
+      (* Disable next chunk button *)
       if chunk_index >= total - 1 then
         El.set_at At.Name.disabled
           (Some (Jstr.v "true"))
@@ -106,6 +109,20 @@ let render () =
       else
         El.set_at At.Name.disabled None
           (Util.get_element_by_id_exn "player-next") ;
+      (* Disable prev entry button *)
+      Console.log
+        [ Jv.of_string
+            (Printf.sprintf "entry_index: %d, playlist length: %d" entry_index
+               (List.length playlist) ) ] ;
+      let prev_entry_btn = Util.get_element_by_id_exn "player-prev-entry" in
+      if entry_index <= 0 then
+        El.set_at At.Name.disabled (Some (Jstr.v "true")) prev_entry_btn
+      else El.set_at At.Name.disabled None prev_entry_btn ;
+      (* Disable next entry button *)
+      let next_entry_btn = Util.get_element_by_id_exn "player-next-entry" in
+      if entry_index >= List.length playlist - 1 then
+        El.set_at At.Name.disabled (Some (Jstr.v "true")) next_entry_btn
+      else El.set_at At.Name.disabled None next_entry_btn ;
       let location =
         if total > 0 then Printf.sprintf "%d / %d" (chunk_index + 1) total
         else ""
@@ -223,45 +240,11 @@ let next () =
   | None ->
       ()
 
-let on_ended =
- fun _evt ->
-  match !current with
-  | Some {chunk_index; chunks; _} ->
-      let next_index = chunk_index + 1 in
-      if next_index < List.length chunks then play_chunk next_index
-      else
-        (* Finished playing all chunks *)
-        stop ()
-  | None ->
-      ()
-
 let hookup_handler btn handler =
   let btn_el = Util.get_element_by_id_exn btn in
   Ev.listen Ev.click (fun _evt -> handler ()) (El.as_target btn_el) |> ignore
 
-let init () =
-  render () ;
-  PlaybackSpeed.set_speed (PlaybackSpeed.current_speed ()) ;
-  on_event ~event:Ev.ended ~once:false on_ended ;
-  Media_session.on "pause" pause ;
-  Media_session.on "play" resume ;
-  Media_session.on "nexttrack" next ;
-  Media_session.on "previoustrack" prev ;
-  hookup_handler "player-next" next ;
-  hookup_handler "player-prev" prev ;
-  hookup_handler "player-stop" stop ;
-  hookup_handler "player-toggle" (fun () ->
-      match !current with
-      | Some cur ->
-          if cur.paused then resume () else pause ()
-      | None ->
-          () ) ;
-  hookup_handler "player-speed" (fun () ->
-      PlaybackSpeed.next_speed () ;
-      render () ) ;
-  ()
-
-let listen entry =
+let listen ~playlist ~entry_index entry =
   Media.El.pause (Lazy.force audio) ;
   Fut.await
     (Lazy.force keepalive |> Media.El.play)
@@ -277,6 +260,8 @@ let listen entry =
     { chunks= []
     ; chunk_index= 0
     ; entry
+    ; playlist
+    ; entry_index
     ; paused= false
     ; loaded= false
     ; audio= [||] }
@@ -299,3 +284,60 @@ let listen entry =
           [ Jv.of_string
               (Printf.sprintf "Error fetching entry content: %s"
                  (e |> Jv.Error.message |> Jstr.to_string) ) ] )
+
+let next_entry () =
+  match !current with
+  | Some cur ->
+      let next_index = cur.entry_index + 1 in
+      if next_index < List.length cur.playlist then
+        let next_entry = List.nth cur.playlist next_index in
+        listen ~playlist:cur.playlist ~entry_index:next_index next_entry
+  | None ->
+      ()
+
+let prev_entry () =
+  match !current with
+  | Some cur ->
+      let prev_index = cur.entry_index - 1 in
+      if prev_index >= 0 then
+        let prev_entry = List.nth cur.playlist prev_index in
+        listen ~playlist:cur.playlist ~entry_index:prev_index prev_entry
+  | None ->
+      ()
+
+let on_ended =
+ fun _evt ->
+  match !current with
+  | Some {chunk_index; chunks; entry_index; playlist; _} ->
+      let next_index = chunk_index + 1 in
+      if next_index < List.length chunks then play_chunk next_index
+        (* Finished playing all chunks, play next entry *)
+      else if entry_index < List.length playlist - 1 then next_entry ()
+        (* Finished playing all entries, stop *)
+      else stop ()
+  | None ->
+      ()
+
+let init () =
+  render () ;
+  PlaybackSpeed.set_speed (PlaybackSpeed.current_speed ()) ;
+  on_event ~event:Ev.ended ~once:false on_ended ;
+  Media_session.on "pause" pause ;
+  Media_session.on "play" resume ;
+  Media_session.on "nexttrack" next ;
+  Media_session.on "previoustrack" prev ;
+  hookup_handler "player-next" next ;
+  hookup_handler "player-prev" prev ;
+  hookup_handler "player-stop" stop ;
+  hookup_handler "player-toggle" (fun () ->
+      match !current with
+      | Some cur ->
+          if cur.paused then resume () else pause ()
+      | None ->
+          () ) ;
+  hookup_handler "player-speed" (fun () ->
+      PlaybackSpeed.next_speed () ;
+      render () ) ;
+  hookup_handler "player-next-entry" next_entry ;
+  hookup_handler "player-prev-entry" prev_entry ;
+  ()

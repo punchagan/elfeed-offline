@@ -228,7 +228,17 @@ let listen_entry () =
         Player.pause ()
     | _ ->
         (* Listen to the new entry. *)
-        Player.listen entry )
+        let playlist =
+          List.filter_map
+            (fun webid -> Hashtbl.find_opt state.entries webid)
+            state.results
+        in
+        let entry_index =
+          List.find_index (fun e -> e.webid = entry.webid) playlist
+          (* If entry not in playlist, 'next' is first playlist entry *)
+          |> Option.value ~default:(-1)
+        in
+        Player.listen ~playlist ~entry_index entry )
 
 let browse_entry () =
   let open_entry =
