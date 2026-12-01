@@ -46,6 +46,8 @@ let state =
 
 let update_entries = Lwd.var 0
 
+let visible_entries : string list Lwd.var = Lwd.var []
+
 let bump_update_entries () = Lwd.update (fun n -> n + 1) update_entries
 
 let epoch_v = Lwd.var 0

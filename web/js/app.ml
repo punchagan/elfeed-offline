@@ -35,6 +35,7 @@ let update_entries () =
       |> List.map (fun (e : State.entry) -> e.webid)
     in
     State.state.results <- updated_entries ;
+    Lwd.set State.visible_entries updated_entries ;
     ( match State.state.opened with
     | Some webid ->
         let current_index =
@@ -64,9 +65,9 @@ let update_entries () =
 
 let results_sidebar_doc : Elwd.t Lwd.t =
   let children : El.t Lwd_seq.t Lwd.t =
-    Lwd.get State.update_entries
-    |> Lwd.map ~f:(fun _ ->
-        State.state.results
+    Lwd.get State.visible_entries
+    |> Lwd.map ~f:(fun entries ->
+        entries
         |> List.filter_map (fun webid ->
             Hashtbl.find_opt State.state.entries webid )
         |> List.map (fun entry -> Entry.make_entry entry)
