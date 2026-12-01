@@ -58,7 +58,8 @@ let update_entries () =
     (* Trigger a rerender of the UI components *)
     State.bump_epoch ()
   in
-  Lwd.set_on_invalidate root render ;
+  Lwd.set_on_invalidate root (fun _ ->
+      G.request_animation_frame (fun _ -> render ()) |> ignore ) ;
   render ()
 
 let results_sidebar_doc : Elwd.t Lwd.t =

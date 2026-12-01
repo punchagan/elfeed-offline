@@ -48,5 +48,6 @@ let set_location_hash () =
 let hook_location_update () =
   let root = Lwd.observe location_doc in
   let update_hash () = Lwd.quick_sample root ; set_location_hash () in
-  Lwd.set_on_invalidate root update_hash ;
+  Lwd.set_on_invalidate root (fun _ ->
+      G.request_animation_frame (fun _ -> update_hash ()) |> ignore ) ;
   update_hash ()
