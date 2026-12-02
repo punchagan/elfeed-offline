@@ -117,7 +117,7 @@ let make_entry (data : State.entry) =
       Ev.prevent_default e ;
       Ev.stop_propagation e ;
       if Option.is_some entry_index then
-        State.state.selected_index <- entry_index ;
+        Lwd.set State.state.selected_index entry_index ;
       if data.is_starred then Actions.Tags.unstar_entry data.webid
       else Actions.Tags.star_entry data.webid )
     (El.as_target star_btn_el)
@@ -128,7 +128,7 @@ let make_entry (data : State.entry) =
       Ev.prevent_default e ;
       Ev.stop_propagation e ;
       if Option.is_some entry_index then
-        State.state.selected_index <- entry_index ;
+        Lwd.set State.state.selected_index entry_index ;
       if data.is_unread then Actions.Tags.mark_entry_as_read data.webid
       else Actions.Tags.mark_entry_as_unread data.webid )
     (El.as_target read_unread_btn_el)
@@ -145,7 +145,7 @@ let make_entry (data : State.entry) =
       (Jstr.of_string "div") [date_el; icon_span]
   in
   let is_selected =
-    match (State.state.selected_index, entry_index) with
+    match (Lwd.peek State.state.selected_index, entry_index) with
     | Some idx, Some idx' when idx = idx' ->
         true
     | _ ->
@@ -169,7 +169,7 @@ let make_entry (data : State.entry) =
       | None ->
           ()
       | Some idx ->
-          State.state.selected_index <- Some idx ;
+          Lwd.set State.state.selected_index (Some idx) ;
           Actions.open_selected_entry () )
     (El.as_target entry)
   |> ignore ;

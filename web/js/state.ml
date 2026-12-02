@@ -19,7 +19,7 @@ type model =
   { mutable entries: entry_map
   ; mutable results: string list
   ; opened: string option Lwd.var
-  ; mutable selected_index: int option
+  ; selected_index: int option Lwd.var
         (** This is used to keep track of the index of the currently selected entry to
       be able to navigate to prev/next entries when the results list changes to
       exclude the currently selected entry, for instance, the current search
@@ -35,7 +35,7 @@ let state =
   { entries= Hashtbl.create 30
   ; results= []
   ; opened= Lwd.var None
-  ; selected_index= Some 0
+  ; selected_index= Lwd.var (Some 0)
   ; search_query= "@30-days-ago +unread"
   ; tags_added= Hashtbl.create 10
   ; tags_removed= Hashtbl.create 10

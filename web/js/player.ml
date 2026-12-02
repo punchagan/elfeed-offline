@@ -354,7 +354,7 @@ let init () =
             State.state.results
         with
         | Some idx ->
-            State.state.selected_index <- Some idx ;
+            Lwd.set State.state.selected_index (Some idx) ;
             cur.open_selected_entry ()
         | None ->
             () )

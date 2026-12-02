@@ -91,7 +91,7 @@ let render_nav opened visible_entries =
           in
           let index_ =
             if Option.is_some current_index then current_index
-            else state.selected_index
+            else Lwd.peek state.selected_index
           in
           ( match index_ with
           | None ->

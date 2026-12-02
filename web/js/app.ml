@@ -42,17 +42,17 @@ let update_selected_index () =
         State.state.results |> List.find_index (fun w -> String.equal w webid)
       in
       if Option.is_some current_index then
-        State.state.selected_index <- current_index
+        Lwd.set State.state.selected_index current_index
   | None ->
       () ) ;
   (* Keep new last entry selected when marking last entry as read in a view
      filtering for unread entries. *)
   let n = List.length State.state.results in
-  match State.state.selected_index with
+  match Lwd.peek State.state.selected_index with
   | Some idx when n > 0 ->
-      if idx >= n then State.state.selected_index <- Some (n - 1)
+      if idx >= n then Lwd.set State.state.selected_index (Some (n - 1))
   | _ ->
-      State.state.selected_index <- None
+      Lwd.set State.state.selected_index None
 
 let update_status () =
   let n = List.length State.state.results in
