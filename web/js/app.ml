@@ -55,9 +55,7 @@ let update_entries () =
         if idx >= n then State.state.selected_index <- n - 1 |> Option.some ) ;
     let n = List.length State.state.results in
     let status = "found " ^ string_of_int n ^ " items" in
-    set_status status ;
-    (* Trigger a rerender of the UI components *)
-    State.bump_epoch ()
+    set_status status
   in
   Lwd.set_on_invalidate root (fun _ ->
       G.request_animation_frame (fun _ -> render ()) |> ignore ) ;

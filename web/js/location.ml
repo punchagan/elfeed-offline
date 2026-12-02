@@ -1,7 +1,9 @@
 open Brr
 open Brr_lwd
 
-let location_doc = Lwd.get State.epoch_v |> Lwd.map ~f:(fun _ -> ())
+let location_doc =
+  Lwd.map2 (Lwd.get State.epoch_v) (Lwd.get State.visible_entries)
+    ~f:(fun _ _ -> () )
 
 let set_state_from_location_hash () =
   let location = G.window |> Window.location in

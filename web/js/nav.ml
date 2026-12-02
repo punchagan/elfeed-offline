@@ -122,7 +122,9 @@ let render_nav () =
           set_open_original (Some (Jstr.v entry.link)) )
 
 (* HACK: To reuse the existing navbar in the HTML *)
-let navbar_doc = Lwd.get State.epoch_v |> Lwd.map ~f:(fun _ -> ())
+let navbar_doc =
+  Lwd.map2 (Lwd.get State.epoch_v) (Lwd.get State.visible_entries)
+    ~f:(fun _ _ -> () )
 
 let hook_render_nav doc =
   let root = Lwd.observe doc in
