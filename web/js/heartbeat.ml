@@ -33,7 +33,6 @@ let rec heartbeat () =
       | true, Ok response ->
           Console.log [Jstr.v "Heartbeat successful"] ;
           El.set_class (Jstr.v "offline") false online_status_el ;
-          State.state.online <- true ;
           (* Attempt to synchronize tags on every successful heartbeat *)
           let msg = Msg.Synchronize_tags in
           Msg.send_message msg |> ignore ;
@@ -67,7 +66,5 @@ let rec heartbeat () =
           in
           let msg_el = Util.get_element_by_id_exn "offline-msg" in
           Util.set_text msg_el msg ;
-          El.set_class (Jstr.v "offline") true online_status_el ;
-          State.state.online <- false ) ;
-      Fut.await (Fut.tick ~ms:delay_ms) (fun () -> heartbeat ()) ;
-      State.bump_epoch () )
+          El.set_class (Jstr.v "offline") true online_status_el ) ;
+      Fut.await (Fut.tick ~ms:delay_ms) (fun () -> heartbeat ()) )
