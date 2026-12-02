@@ -28,7 +28,7 @@ type model =
   ; mutable search_query: string
   ; mutable tags_added: tag_map
   ; mutable tags_removed: tag_map
-  ; mutable reading: bool
+  ; reading: bool Lwd.var
   ; visible_entries: string list Lwd.var }
 
 let state =
@@ -39,7 +39,7 @@ let state =
   ; search_query= "@30-days-ago +unread"
   ; tags_added= Hashtbl.create 10
   ; tags_removed= Hashtbl.create 10
-  ; reading= false
+  ; reading= Lwd.var false
   ; visible_entries= Lwd.var [] }
 
 (* Reactive state *)
