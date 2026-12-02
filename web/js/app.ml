@@ -403,5 +403,4 @@ let () =
   (* Initial load *)
   let q_el = get_element_by_id_exn "q" in
   El.set_at At.Name.value (Some (Jstr.of_string State.state.search_query)) q_el ;
-  search () ;
-  State.bump_epoch ()
+  search ()
