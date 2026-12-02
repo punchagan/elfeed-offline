@@ -38,7 +38,7 @@ let replace_iframe_location (el : El.t) (path : Jstr.t) =
   if not (Jstr.equal (Jv.to_jstr pathname) path) then
     ignore @@ Jv.call loc "replace" [|Jv.of_jstr path|]
 
-let render_nav opened visible_entries =
+let render_nav ~selected ~visible_entries opened =
   let has_share_api = Jv.get Jv.global "navigator" |> Jv.has "share" in
   let mark_read_btn = get_element_by_id_exn "mark-read" in
   let mark_unread_btn = get_element_by_id_exn "mark-unread" in
@@ -90,8 +90,7 @@ let render_nav opened visible_entries =
             List.find_index (fun id -> id = opened_id) visible_entries
           in
           let index_ =
-            if Option.is_some current_index then current_index
-            else Lwd.peek state.selected_index
+            if Option.is_some current_index then current_index else selected
           in
           ( match index_ with
           | None ->
@@ -122,14 +121,17 @@ let render_nav opened visible_entries =
 
 (* HACK: To reuse the existing navbar in the HTML *)
 let navbar_doc =
-  Lwd.map2 (Lwd.get State.state.opened) (Lwd.get State.state.visible_entries)
-    ~f:(fun o v -> (o, v) )
+  let open Lwd.Infix in
+  Lwd.return (fun opened visible selected -> (opened, visible, selected))
+  <*> Lwd.get State.state.opened
+  <*> Lwd.get State.state.visible_entries
+  <*> Lwd.get State.state.selected_index
 
 let hook_render_nav doc =
   let root = Lwd.observe doc in
   let render () =
-    let opened, visible_entries = Lwd.quick_sample root in
-    render_nav opened visible_entries
+    let opened, visible_entries, selected = Lwd.quick_sample root in
+    render_nav ~selected ~visible_entries opened
   in
   Lwd.set_on_invalidate root (fun _ ->
       G.request_animation_frame (fun _ -> render ()) |> ignore ) ;
