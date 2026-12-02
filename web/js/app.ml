@@ -45,14 +45,14 @@ let update_selected_index () =
         State.state.selected_index <- current_index
   | None ->
       () ) ;
-  (* Improve behavior when marking last entry as read in a view filtering for
-     unread entries. *)
+  (* Keep new last entry selected when marking last entry as read in a view
+     filtering for unread entries. *)
+  let n = List.length State.state.results in
   match State.state.selected_index with
-  | None ->
-      ()
-  | Some idx ->
-      let n = List.length State.state.results in
-      if idx >= n then State.state.selected_index <- n - 1 |> Option.some
+  | Some idx when n > 0 ->
+      if idx >= n then State.state.selected_index <- Some (n - 1)
+  | _ ->
+      State.state.selected_index <- None
 
 let update_status () =
   let n = List.length State.state.results in
