@@ -64,7 +64,7 @@ let entry_of_jv e : State.entry =
   ; is_starred
   ; published_ms }
 
-let make_entry (data : State.entry) =
+let make_entry ~is_selected (data : State.entry) =
   let title_el =
     El.v
       ~at:[At.v At.Name.class' (Jstr.of_string "title")]
@@ -143,13 +143,6 @@ let make_entry (data : State.entry) =
     El.v
       ~at:[At.v At.Name.class' (Jstr.of_string "entry-controls")]
       (Jstr.of_string "div") [date_el; icon_span]
-  in
-  let is_selected =
-    match (Lwd.peek State.state.selected_index, entry_index) with
-    | Some idx, Some idx' when idx = idx' ->
-        true
-    | _ ->
-        false
   in
   let selected_class =
     if is_selected then Jstr.of_string "selected" else Jstr.empty

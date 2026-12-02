@@ -74,12 +74,20 @@ let update_entries () =
 
 let results_sidebar_doc : Elwd.t Lwd.t =
   let children : El.t Lwd_seq.t Lwd.t =
-    Lwd.get State.state.visible_entries
-    |> Lwd.map ~f:(fun entries ->
-        entries
-        |> List.filter_map (fun webid ->
-            Hashtbl.find_opt State.state.entries webid )
-        |> List.map (fun entry -> Entry.make_entry entry)
+    Lwd.map2 (Lwd.get State.state.visible_entries)
+      (Lwd.get State.state.selected_index) ~f:(fun visible_ids selected_idx ->
+        visible_ids
+        |> List.mapi (fun idx webid ->
+            let is_selected =
+              match selected_idx with Some i -> i = idx | None -> false
+            in
+            (is_selected, webid) )
+        |> List.filter_map (fun (is_selected, webid) ->
+            match Hashtbl.find_opt State.state.entries webid with
+            | Some entry ->
+                Entry.make_entry ~is_selected entry |> Option.some
+            | None ->
+                None )
         |> Lwd_seq.of_list )
   in
   (* container for results; children are reactive *)
