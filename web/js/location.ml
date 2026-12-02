@@ -1,10 +1,6 @@
 open Brr
 open Brr_lwd
 
-let location_doc =
-  Lwd.map2 (Lwd.get State.epoch_v) (Lwd.get State.state.visible_entries)
-    ~f:(fun _ _ -> () )
-
 let set_state_from_location_hash () =
   let location = G.window |> Window.location in
   let params = Uri.fragment_params location in
@@ -17,14 +13,14 @@ let set_state_from_location_hash () =
   | None ->
       ()
   | Some v ->
-      State.state.opened <- Some (Jstr.to_string v) ) ;
+      Lwd.set State.state.opened (Some (Jstr.to_string v)) ) ;
   match Uri.Params.find (Jstr.v "reading") params with
   | None ->
       State.state.reading <- false
   | Some v ->
       State.state.reading <- not (Jstr.equal (Jstr.v "0") v)
 
-let set_location_hash () =
+let set_location_hash opened =
   let location = G.window |> Window.location in
   let fragments_assoc =
     if State.state.search_query <> "" then
@@ -37,7 +33,7 @@ let set_location_hash () =
     else fragments_assoc
   in
   let fragments =
-    ( match State.state.opened with
+    ( match opened with
       | Some webid ->
           (Jstr.v "webid", Jstr.v webid) :: fragments_assoc
       | None ->
@@ -48,8 +44,18 @@ let set_location_hash () =
   Window.set_location G.window uri
 
 let hook_location_update () =
-  let root = Lwd.observe location_doc in
-  let update_hash () = Lwd.quick_sample root ; set_location_hash () in
+  let root =
+    (* NOTE: search_query and reading are directly read from the app state to
+       update the location hash. visible_entries is used as a proxy for updates
+       to search query. reading is updated in the code when opened changes. *)
+    Lwd.map2 (Lwd.get State.state.opened) (Lwd.get State.state.visible_entries)
+      ~f:(fun o _ -> o )
+    |> Lwd.observe
+  in
+  let update_hash () =
+    let opened = Lwd.quick_sample root in
+    set_location_hash opened
+  in
   Lwd.set_on_invalidate root (fun _ ->
       G.request_animation_frame (fun _ -> update_hash ()) |> ignore ) ;
   update_hash ()

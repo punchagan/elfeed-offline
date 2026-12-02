@@ -38,7 +38,7 @@ let replace_iframe_location (el : El.t) (path : Jstr.t) =
   if not (Jstr.equal (Jv.to_jstr pathname) path) then
     ignore @@ Jv.call loc "replace" [|Jv.of_jstr path|]
 
-let render_nav () =
+let render_nav opened visible_entries =
   let has_share_api = Jv.get Jv.global "navigator" |> Jv.has "share" in
   let mark_read_btn = get_element_by_id_exn "mark-read" in
   let mark_unread_btn = get_element_by_id_exn "mark-unread" in
@@ -53,7 +53,7 @@ let render_nav () =
   let title_el = get_element_by_id_exn "nav-title" in
   let feed_el = get_element_by_id_exn "nav-feed" in
   let entry_nav_el = get_element_by_id_exn "entry-nav" in
-  match state.opened with
+  match opened with
   | None ->
       (* Hide the entry-nav section *)
       set_button_visible entry_nav_el false ;
@@ -86,9 +86,8 @@ let render_nav () =
           set_button_visible star_btn (not entry.is_starred) ;
           set_button_visible unstar_btn entry.is_starred ;
           (* Next/Prev buttons *)
-          let results = state.results in
           let current_index =
-            List.find_index (fun id -> id = opened_id) state.results
+            List.find_index (fun id -> id = opened_id) visible_entries
           in
           let index_ =
             if Option.is_some current_index then current_index
@@ -102,8 +101,8 @@ let render_nav () =
               let has_next =
                 (* Enable next button if the currently opened item is not in
                    the results list, and there's only one item remaining. *)
-                (List.length results = 1 && current_index = None)
-                || index < List.length results - 1
+                (List.length visible_entries = 1 && current_index = None)
+                || index < List.length visible_entries - 1
               in
               set_button_enabled next_btn_el has_next ;
               let has_prev = index > 0 in
@@ -123,12 +122,15 @@ let render_nav () =
 
 (* HACK: To reuse the existing navbar in the HTML *)
 let navbar_doc =
-  Lwd.map2 (Lwd.get State.epoch_v) (Lwd.get State.state.visible_entries)
-    ~f:(fun _ _ -> () )
+  Lwd.map2 (Lwd.get State.state.opened) (Lwd.get State.state.visible_entries)
+    ~f:(fun o v -> (o, v) )
 
 let hook_render_nav doc =
   let root = Lwd.observe doc in
-  let render () = Lwd.quick_sample root ; render_nav () in
+  let render () =
+    let opened, visible_entries = Lwd.quick_sample root in
+    render_nav opened visible_entries
+  in
   Lwd.set_on_invalidate root (fun _ ->
       G.request_animation_frame (fun _ -> render ()) |> ignore ) ;
   render ()

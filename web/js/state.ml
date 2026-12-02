@@ -18,7 +18,7 @@ type tag_map = (string, string list) Hashtbl.t
 type model =
   { mutable entries: entry_map
   ; mutable results: string list
-  ; mutable opened: string option
+  ; opened: string option Lwd.var
   ; mutable selected_index: int option
         (** This is used to keep track of the index of the currently selected entry to
       be able to navigate to prev/next entries when the results list changes to
@@ -34,7 +34,7 @@ type model =
 let state =
   { entries= Hashtbl.create 30
   ; results= []
-  ; opened= None
+  ; opened= Lwd.var None
   ; selected_index= Some 0
   ; search_query= "@30-days-ago +unread"
   ; tags_added= Hashtbl.create 10

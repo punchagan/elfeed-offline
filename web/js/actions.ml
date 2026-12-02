@@ -82,20 +82,20 @@ let open_selected_entry () =
           (* Set focus to iframe for arrow keys, etc to work for navigation *)
           let content_el = get_element_by_id_exn "content" in
           El.set_has_focus true content_el ;
-          State.state.opened <- Some webid ;
+          Lwd.set State.state.opened (Some webid) ;
           State.bump_epoch () )
 
 let close_entry () =
   Document.body G.document |> El.set_class (Jstr.of_string "reading") false ;
   let content_el = get_element_by_id_exn "content" in
   El.set_at At.Name.src (Some (Jstr.v "/start.html")) content_el ;
-  State.state.opened <- None ;
+  Lwd.set State.state.opened None ;
   State.state.reading <- false ;
   set_status_msg "" ;
   State.bump_epoch ()
 
 let open_prev_entry () =
-  match state.opened with
+  match Lwd.peek state.opened with
   | None ->
       ()
   | Some webid -> (
@@ -107,14 +107,14 @@ let open_prev_entry () =
       | Some index, _ | _, Some index ->
           if index > 0 then (
             let prev_webid = List.nth results (index - 1) in
-            state.opened <- Some prev_webid ;
+            Lwd.set State.state.opened (Some prev_webid) ;
             state.selected_index <- Some (index - 1) ;
             State.bump_epoch () )
       | _ ->
           () )
 
 let open_next_entry () =
-  match state.opened with
+  match Lwd.peek state.opened with
   | None ->
       ()
   | Some webid -> (
@@ -131,7 +131,7 @@ let open_next_entry () =
             in
             let next_webid = List.nth results next_index in
             state.selected_index <- Some next_index ;
-            state.opened <- Some next_webid ;
+            Lwd.set State.state.opened (Some next_webid) ;
             State.bump_epoch () )
       | _ ->
           () )
@@ -156,7 +156,7 @@ let select_prev_entry () =
 
 let copy_entry_url () =
   let open_entry =
-    match state.opened with
+    match Lwd.peek state.opened with
     | None ->
         None
     | Some webid ->
@@ -177,7 +177,7 @@ let copy_entry_url () =
 
 let share_entry () =
   let open_entry =
-    match state.opened with
+    match Lwd.peek state.opened with
     | None ->
         None
     | Some webid ->
@@ -212,7 +212,7 @@ let share_entry () =
 
 let listen_entry () =
   let open_entry =
-    match state.opened with
+    match Lwd.peek state.opened with
     | None ->
         None
     | Some webid ->
@@ -242,7 +242,7 @@ let listen_entry () =
 
 let browse_entry () =
   let open_entry =
-    match state.opened with
+    match Lwd.peek state.opened with
     | None ->
         None
     | Some webid ->
@@ -256,24 +256,32 @@ let browse_entry () =
       Window.open' G.window link |> ignore
 
 let mark_as_read () =
-  match state.opened with
+  match Lwd.peek state.opened with
   | None ->
       ()
   | Some webid ->
       Tags.mark_entry_as_read webid
 
 let mark_as_unread () =
-  match state.opened with
+  match Lwd.peek state.opened with
   | None ->
       ()
   | Some webid ->
       Tags.mark_entry_as_unread webid
 
 let star_entry () =
-  match state.opened with None -> () | Some webid -> Tags.star_entry webid
+  match Lwd.peek state.opened with
+  | None ->
+      ()
+  | Some webid ->
+      Tags.star_entry webid
 
 let unstar_entry () =
-  match state.opened with None -> () | Some webid -> Tags.unstar_entry webid
+  match Lwd.peek state.opened with
+  | None ->
+      ()
+  | Some webid ->
+      Tags.unstar_entry webid
 
 let focus_search_input () =
   let search_input_el = get_element_by_id_exn "q" in

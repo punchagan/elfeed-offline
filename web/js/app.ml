@@ -36,7 +36,7 @@ let update_entries () =
     in
     State.state.results <- updated_entries ;
     Lwd.set State.state.visible_entries updated_entries ;
-    ( match State.state.opened with
+    ( match Lwd.peek State.state.opened with
     | Some webid ->
         let current_index =
           State.state.results |> List.find_index (fun w -> String.equal w webid)
@@ -151,7 +151,7 @@ let display_results response =
      now. This means any discrepancies between the two searches are more likely
      to be user visible than before. *)
   update_app_state data ;
-  ( match State.state.opened with
+  ( match Lwd.peek State.state.opened with
   | Some webid ->
       if not (List.mem webid State.state.results) then Actions.close_entry ()
   | None ->
