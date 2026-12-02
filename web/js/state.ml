@@ -48,10 +48,6 @@ let update_entries = Lwd.var 0
 
 let bump_update_entries () = Lwd.update (fun n -> n + 1) update_entries
 
-let epoch_v = Lwd.var 0
-
-let bump_epoch () = Lwd.update (fun n -> n + 1) epoch_v
-
 (* State update helpers *)
 let add_tags webid tags =
   (* Add tags to tags_added if not present *)

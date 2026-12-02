@@ -82,8 +82,7 @@ let open_selected_entry () =
           (* Set focus to iframe for arrow keys, etc to work for navigation *)
           let content_el = get_element_by_id_exn "content" in
           El.set_has_focus true content_el ;
-          Lwd.set State.state.opened (Some webid) ;
-          State.bump_epoch () )
+          Lwd.set State.state.opened (Some webid) )
 
 let close_entry () =
   Document.body G.document |> El.set_class (Jstr.of_string "reading") false ;
@@ -91,8 +90,7 @@ let close_entry () =
   El.set_at At.Name.src (Some (Jstr.v "/start.html")) content_el ;
   Lwd.set State.state.opened None ;
   State.state.reading <- false ;
-  set_status_msg "" ;
-  State.bump_epoch ()
+  set_status_msg ""
 
 let open_prev_entry () =
   match Lwd.peek state.opened with
@@ -108,8 +106,7 @@ let open_prev_entry () =
           if index > 0 then (
             let prev_webid = List.nth results (index - 1) in
             Lwd.set State.state.opened (Some prev_webid) ;
-            state.selected_index <- Some (index - 1) ;
-            State.bump_epoch () )
+            state.selected_index <- Some (index - 1) )
       | _ ->
           () )
 
@@ -131,28 +128,25 @@ let open_next_entry () =
             in
             let next_webid = List.nth results next_index in
             state.selected_index <- Some next_index ;
-            Lwd.set State.state.opened (Some next_webid) ;
-            State.bump_epoch () )
+            Lwd.set State.state.opened (Some next_webid) )
       | _ ->
           () )
 
 let select_next_entry () =
-  ( match state.selected_index with
+  match state.selected_index with
   | None ->
       state.selected_index <- Some 0
   | Some idx ->
       let new' = min (List.length state.results - 1) (idx + 1) in
-      state.selected_index <- Some new' ) ;
-  State.bump_epoch ()
+      state.selected_index <- Some new'
 
 let select_prev_entry () =
-  ( match state.selected_index with
+  match state.selected_index with
   | None ->
       state.selected_index <- Some (List.length state.results - 1)
   | Some idx ->
       let new' = max 0 (idx - 1) in
-      state.selected_index <- Some new' ) ;
-  State.bump_epoch ()
+      state.selected_index <- Some new'
 
 let copy_entry_url () =
   let open_entry =
