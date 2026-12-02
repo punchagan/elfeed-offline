@@ -93,19 +93,25 @@ let results_sidebar_doc : Elwd.t Lwd.t =
   (* container for results; children are reactive *)
   Elwd.div ~at:[`P (At.class' (Jstr.v "results"))] [`S children]
 
+let scroll_to_selected_entry () =
+  El.find_first_by_selector (Jstr.v ".entry.selected")
+  |> function
+  | Some el ->
+      El.scroll_into_view ~align_v:`Center ~behavior:`Smooth el
+  | None ->
+      ()
+
 let mount_into (host : El.t) (doc : Elwd.t Lwd.t) =
   let root = Lwd.observe doc in
-  let render () = El.set_children host [Lwd.quick_sample root] in
+  let prev_selected = ref None in
+  let render () =
+    El.set_children host [Lwd.quick_sample root] ;
+    if Lwd.peek State.state.selected_index <> !prev_selected then (
+      prev_selected := Lwd.peek State.state.selected_index ;
+      scroll_to_selected_entry () )
+  in
   Lwd.set_on_invalidate root (fun _ ->
-      G.request_animation_frame (fun _ ->
-          render () ;
-          El.find_first_by_selector (Jstr.v ".entry.selected")
-          |> function
-          | Some el ->
-              El.scroll_into_view ~align_v:`Center ~behavior:`Smooth el
-          | None ->
-              () )
-      |> ignore ) ;
+      G.request_animation_frame (fun _ -> render ()) |> ignore ) ;
   render ()
 
 let prefetch_top_n ?(n = 30) _click_evt =
