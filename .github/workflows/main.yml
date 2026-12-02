@@ -30,7 +30,6 @@ jobs:
         with:
           steps: "install-dune install-depexts build runtest"
       - name: Generate sample data
-        if: ${{ matrix.runs-on == 'ubuntu-latest' && github.ref == 'refs/heads/main' }}
         run: |
           dune exec -- elfeed-offline-generate-sample
           # Copy phonon-tts code for serving on static site
