@@ -11,7 +11,7 @@ let set_state_from_location_hash () =
       State.state.search_query <- Jstr.to_string v ) ;
   ( match Uri.Params.find (Jstr.v "webid") params with
   | None ->
-      ()
+      Lwd.set State.state.opened None
   | Some v ->
       Lwd.set State.state.opened (Some (Jstr.to_string v)) ) ;
   match Uri.Params.find (Jstr.v "reading") params with
