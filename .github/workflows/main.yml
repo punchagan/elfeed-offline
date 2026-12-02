@@ -49,5 +49,5 @@ jobs:
         with:
           path: web
       - name: Deploy
-        if: ${{ matrix.runs-on == 'ubuntu-latest' }}
+        if: ${{ matrix.runs-on == 'ubuntu-latest' && github.ref == 'refs/heads/main' }}
         uses: actions/deploy-pages@v4
