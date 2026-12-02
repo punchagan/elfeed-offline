@@ -16,7 +16,7 @@ jobs:
     runs-on: ${{ matrix.runs-on }}
 
     permissions:
-      contents: write
+      contents: read
       pages: write
       id-token: write
 
