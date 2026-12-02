@@ -28,7 +28,8 @@ type model =
   ; mutable search_query: string
   ; mutable tags_added: tag_map
   ; mutable tags_removed: tag_map
-  ; mutable reading: bool }
+  ; mutable reading: bool
+  ; visible_entries: string list Lwd.var }
 
 let state =
   { entries= Hashtbl.create 30
@@ -38,13 +39,12 @@ let state =
   ; search_query= "@30-days-ago +unread"
   ; tags_added= Hashtbl.create 10
   ; tags_removed= Hashtbl.create 10
-  ; reading= false }
+  ; reading= false
+  ; visible_entries= Lwd.var [] }
 
 (* Reactive state *)
 
 let update_entries = Lwd.var 0
-
-let visible_entries : string list Lwd.var = Lwd.var []
 
 let bump_update_entries () = Lwd.update (fun n -> n + 1) update_entries
 

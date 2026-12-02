@@ -2,7 +2,7 @@ open Brr
 open Brr_lwd
 
 let location_doc =
-  Lwd.map2 (Lwd.get State.epoch_v) (Lwd.get State.visible_entries)
+  Lwd.map2 (Lwd.get State.epoch_v) (Lwd.get State.state.visible_entries)
     ~f:(fun _ _ -> () )
 
 let set_state_from_location_hash () =

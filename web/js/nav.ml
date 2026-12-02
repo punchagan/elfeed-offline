@@ -123,7 +123,7 @@ let render_nav () =
 
 (* HACK: To reuse the existing navbar in the HTML *)
 let navbar_doc =
-  Lwd.map2 (Lwd.get State.epoch_v) (Lwd.get State.visible_entries)
+  Lwd.map2 (Lwd.get State.epoch_v) (Lwd.get State.state.visible_entries)
     ~f:(fun _ _ -> () )
 
 let hook_render_nav doc =
