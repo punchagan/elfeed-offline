@@ -406,6 +406,20 @@ let setup_handlers () =
   | exception Jv.Error _ ->
       set_status "Failed to setup service worker!"
 
+let hookup_reading_mode () =
+  let root = State.state.reading |> Lwd.get |> Lwd.observe in
+  let render () =
+    let is_reading = Lwd.quick_sample root in
+    Document.body G.document
+    |> El.set_class (Jstr.of_string "reading") is_reading ;
+    (* Set focus to iframe for arrow keys, etc to work for navigation *)
+    let content_el = get_element_by_id_exn "content" in
+    El.set_has_focus is_reading content_el
+  in
+  Lwd.set_on_invalidate root (fun _ ->
+      G.request_animation_frame (fun _ -> render ()) |> ignore ) ;
+  render ()
+
 let () =
   setup_handlers () ;
   Player.init () ;
@@ -417,9 +431,7 @@ let () =
   (* Set state from URL params *)
   Location.set_state_from_location_hash () ;
   Location.hook_location_update () ;
-  (* Set reading mode, based on state *)
-  if Lwd.peek State.state.reading then
-    Document.body G.document |> El.set_class (Jstr.of_string "reading") true ;
+  hookup_reading_mode () ;
   (* Setup heartbeat *)
   Heartbeat.heartbeat () ;
   request_offline_tags () ;
