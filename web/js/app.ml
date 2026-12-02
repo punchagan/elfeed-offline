@@ -10,52 +10,63 @@ open Brr_lwd
 
 let entries_doc = Lwd.get State.update_entries |> Lwd.map ~f:(fun _ -> ())
 
+let apply_tag_updates () =
+  let webids_to_update =
+    (State.state.tags_removed |> Hashtbl.to_seq_keys |> List.of_seq)
+    @ (State.state.tags_added |> Hashtbl.to_seq_keys |> List.of_seq)
+    @ State.state.results
+  in
+  (* Update entry state *)
+  webids_to_update
+  |> List.filter_map (fun webid -> Hashtbl.find_opt State.state.entries webid)
+  |> List.map (Entry.update_entry_tags ~state:State.state)
+  |> List.iter (fun (e : State.entry) ->
+      Hashtbl.replace State.state.entries e.webid e )
+
+let refilter_entries () =
+  (* Re-filter results based on updated tags and current query *)
+  let query = get_query () |> Jstr.to_string in
+  let visible_entries =
+    State.state.results
+    |> List.filter_map (fun webid -> Hashtbl.find_opt State.state.entries webid)
+    |> Offline_search.filter_results ~query
+    |> List.map (fun (e : State.entry) -> e.webid)
+  in
+  State.state.results <- visible_entries ;
+  Lwd.set State.state.visible_entries visible_entries
+
+let update_selected_index () =
+  ( match Lwd.peek State.state.opened with
+  | Some webid ->
+      let current_index =
+        State.state.results |> List.find_index (fun w -> String.equal w webid)
+      in
+      if Option.is_some current_index then
+        State.state.selected_index <- current_index
+  | None ->
+      () ) ;
+  (* Improve behavior when marking last entry as read in a view filtering for
+     unread entries. *)
+  match State.state.selected_index with
+  | None ->
+      ()
+  | Some idx ->
+      let n = List.length State.state.results in
+      if idx >= n then State.state.selected_index <- n - 1 |> Option.some
+
+let update_status () =
+  let n = List.length State.state.results in
+  let status = "found " ^ string_of_int n ^ " items" in
+  set_status status
+
 let update_entries () =
   let root = Lwd.observe entries_doc in
   let render () =
     Lwd.quick_sample root ;
-    let webids_to_update =
-      (State.state.tags_removed |> Hashtbl.to_seq_keys |> List.of_seq)
-      @ (State.state.tags_added |> Hashtbl.to_seq_keys |> List.of_seq)
-      @ State.state.results
-    in
-    (* Update entry state *)
-    webids_to_update
-    |> List.filter_map (fun webid -> Hashtbl.find_opt State.state.entries webid)
-    |> List.map (Entry.update_entry_tags ~state:State.state)
-    |> List.iter (fun (e : State.entry) ->
-        Hashtbl.replace State.state.entries e.webid e ) ;
-    (* Re-filter results based on updated tags and current query *)
-    let query = get_query () |> Jstr.to_string in
-    let updated_entries =
-      State.state.results
-      |> List.filter_map (fun webid ->
-          Hashtbl.find_opt State.state.entries webid )
-      |> Offline_search.filter_results ~query
-      |> List.map (fun (e : State.entry) -> e.webid)
-    in
-    State.state.results <- updated_entries ;
-    Lwd.set State.state.visible_entries updated_entries ;
-    ( match Lwd.peek State.state.opened with
-    | Some webid ->
-        let current_index =
-          State.state.results |> List.find_index (fun w -> String.equal w webid)
-        in
-        if Option.is_some current_index then
-          State.state.selected_index <- current_index
-    | None ->
-        () ) ;
-    (* Improve behavior when marking last entry as read in a view filtering for
-       unread entries. *)
-    ( match State.state.selected_index with
-    | None ->
-        ()
-    | Some idx ->
-        let n = List.length State.state.results in
-        if idx >= n then State.state.selected_index <- n - 1 |> Option.some ) ;
-    let n = List.length State.state.results in
-    let status = "found " ^ string_of_int n ^ " items" in
-    set_status status
+    apply_tag_updates () ;
+    refilter_entries () ;
+    update_selected_index () ;
+    update_status ()
   in
   Lwd.set_on_invalidate root (fun _ ->
       G.request_animation_frame (fun _ -> render ()) |> ignore ) ;
