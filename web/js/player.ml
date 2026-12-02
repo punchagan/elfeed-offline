@@ -347,9 +347,17 @@ let init () =
   Ev.listen Ev.click
     (fun _evt ->
       match !current with
-      | Some cur ->
-          State.state.selected_index <- Some cur.entry_index ;
-          cur.open_selected_entry ()
+      | Some cur -> (
+        match
+          List.find_index
+            (fun webid -> webid = cur.entry.webid)
+            State.state.results
+        with
+        | Some idx ->
+            State.state.selected_index <- Some idx ;
+            cur.open_selected_entry ()
+        | None ->
+            () )
       | None ->
           () )
     (El.as_target title_el)
