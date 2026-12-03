@@ -17,7 +17,7 @@
 
 (package
  (name elfeed-offline)
- (version 0.2.0)
+ (version 0.3.0)
  (synopsis "Offline-first Elfeed PWA")
  (description
   "JS of OCaml based offline PWA, caches entries and syncs tags.")
