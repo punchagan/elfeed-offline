@@ -34,7 +34,9 @@
   brr-lwd
   ;; to generate sample data
   yojson
-  syndic)
+  syndic
+  ;; TLS support in conduit, to fetch feeds over HTTPS
+  lwt_ssl)
  (tags
  ("elfeed" "rss" "feeds" "PWA" "offline" "emacs")))
 
