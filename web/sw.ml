@@ -10,7 +10,7 @@ module Msg = Elfeed_shared.Elfeed_message
 module Config = struct
   let c_shell = "shell-v4" |> Jstr.v
 
-  let c_content = "content-v4" |> Jstr.v
+  let c_content = "content-v5" |> Jstr.v
 
   let c_tts = "tts-v1" |> Jstr.v
 
