@@ -1,7 +1,6 @@
 /_build/
 /dev-tools.locks/
 /dune.lock/
-/ssl/
 /web/js/app.js
 /web/sw.js
 /web/elfeed/
