@@ -19,22 +19,22 @@ module Config = struct
   let caches = [c_shell; c_content; c_tags; c_tts]
 
   let shell =
-    [ "/"
-    ; "/index.html"
-    ; "/start.html"
-    ; "/manifest.webmanifest"
-    ; "/css/app.css"
-    ; "/js/app.js"
+    [ "/elfeed/"
+    ; "/elfeed/index.html"
+    ; "/elfeed/start.html"
+    ; "/elfeed/manifest.webmanifest"
+    ; "/elfeed/css/app.css"
+    ; "/elfeed/js/app.js"
     ; (* Icons *)
-      "/favicon.ico"
-    ; "/icons/icon-144x144.png"
-    ; "/icons/icon-192x192.png"
-    ; "/icons/icon-512x512.png"
-    ; "/icons/icon-maskable-192x192.png"
-    ; "/icons/icon-maskable-512x512.png"
+      "/elfeed/favicon.ico"
+    ; "/elfeed/icons/icon-144x144.png"
+    ; "/elfeed/icons/icon-192x192.png"
+    ; "/elfeed/icons/icon-512x512.png"
+    ; "/elfeed/icons/icon-maskable-192x192.png"
+    ; "/elfeed/icons/icon-maskable-512x512.png"
     ; (* Install screenshots *)
-      "/screenshots/mobile.png"
-    ; "/screenshots/desktop.png" ]
+      "/elfeed/screenshots/mobile.png"
+    ; "/elfeed/screenshots/desktop.png" ]
     |> List.map Jstr.v
 
   let default_query = "@30-days-ago +unread"
@@ -575,7 +575,7 @@ let on_fetch e =
        code. In such cases, we invalidate the cache by bumping up the version
        number. *)
     | s
-      when Jstr.starts_with ~prefix:(Jstr.of_string "/tts/") path
+      when Jstr.starts_with ~prefix:(Jstr.of_string "/elfeed/vendor/") path
            || Jstr.starts_with ~prefix:(Jstr.of_string "/gradium/phonon") path
            || Jstr.starts_with
                 ~prefix:(Jstr.of_string "/api/models/gradium/phonon")

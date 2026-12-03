@@ -439,7 +439,7 @@ let hookup_iframe_url () =
       | None ->
           () )
     | None ->
-        Util.replace_iframe_location iframe (Jstr.v "/start.html")
+        Util.replace_iframe_location iframe (Jstr.v "start.html")
   in
   Lwd.set_on_invalidate root (fun _ ->
       G.request_animation_frame (fun _ -> render ()) |> ignore ) ;
