@@ -178,7 +178,8 @@ let display_results response =
   update_app_state data ;
   ( match Lwd.peek State.state.opened with
   | Some webid ->
-      if not (List.mem webid State.state.results) then Actions.close_entry ()
+      (* Keep the entry open unless we don't have it's data *)
+      if not (Hashtbl.mem State.state.entries webid) then Actions.close_entry ()
   | None ->
       () ) ;
   Fut.ok ()
