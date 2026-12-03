@@ -37,20 +37,6 @@ overview of how it works.
 - Run ~dune build~. This will install all the dependencies including an OCaml
   compiler, and could take a while.
 
-*** Using Nix
-
-Alternatively, if you have [[https://nixos.org/download/][Nix]] with [[https://wiki.nixos.org/wiki/Flakes][flakes]] enabled, you don't need to install ~dune~
-or the build dependencies. Clone the project, and use ~nix run .~ instead of
-~dune exec -- elfeed-offline~ in the instructions below. The development shell
-includes ~mkcert~, so you can create the SSL certificates using
-~nix develop -c ./scripts/make-cert.sh~.
-
-To just check that it builds and runs, without cloning the project:
-
-#+begin_src sh
-  nix run github:punchagan/elfeed-offline -- --help
-#+end_src
-
 ** Usage Instructions
 
 - Set ~ELFEED_USERNAME~ and ~ELFEED_PASSWORD~ environment variables to restrict
