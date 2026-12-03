@@ -5,10 +5,24 @@ Offline reading for Elfeed posts using a Service worker
 I wrote a blog post [[https://punchagan.muse-amuse.in/blog/offline-friendly-elfeed-web-ui/][here]] with more details on the motivation to build it and an
 overview of how it works.
 
-** Installation Instructions
+Elfeed-offline replaces the default web UI of ~elfeed-web~. Emacs serves the app
+and the Elfeed API, and a service worker in the browser caches entries for
+offline reading and syncs tag changes when you are back online.
 
-- Configure [[https://github.com/skeeto/elfeed/][Elfeed]] and start the Elfeed web server using ~M-x elfeed-web-start~
-  in Emacs.
+** Installation
+
+- Install and configure [[https://github.com/emacs-elfeed/elfeed/][~elfeed~]] and the [[https://github.com/emacs-elfeed/elfeed-web][~elfeed-web~]] packages.
+
+- Download the latest ~elfeed-offline-<version>.tar.gz~ from the [[https://github.com/punchagan/elfeed-offline/releases][releases page]],
+  and unpack it somewhere, for example in =~/.local/share/=.
+
+- Point ~elfeed-web-data-root~ at the unpacked directory, so that the Elfeed
+  web server serves Elfeed-offline instead of its default UI. Keep the trailing
+  slash.
+
+  #+begin_src emacs-lisp
+    (setq elfeed-web-data-root "~/.local/share/elfeed-offline-<version>/")
+  #+end_src
 
 - Set ~elfeed-web-webid-seed~ to a fixed, private string in your Emacs config.
 
@@ -24,6 +38,33 @@ overview of how it works.
   If your Emacs config is public, keep the seed in a private file, like
   =~/.authinfo.gpg=, and read it using ~auth-source~.
 
+- Start the Elfeed web server using ~M-x elfeed-web-start~, and open
+  http://localhost:8080/elfeed/ (if you haven't changed ~httpd-port~).
+
+** Reading on other devices
+
+Service workers only work on =localhost= or over HTTPS, so other devices need an
+HTTPS URL. The simplest way is [[https://tailscale.com/][Tailscale]]:
+
+#+begin_src sh
+  tailscale serve --bg 8080
+#+end_src
+
+Then open ~https://<machine>.<tailnet>.ts.net/elfeed/~ on any device on your
+tailnet. The URL stays the same across restarts, which matters, since the
+offline cache and pending tag changes belong to the URL. Any other HTTPS reverse
+proxy in front of the Elfeed web server works too.
+
+There is no authentication: anyone who can reach the Elfeed web server can read
+and tag your entries. ~tailscale serve~ limits access to your tailnet, but it
+exposes everything served by ~simple-httpd~, not only Elfeed. Don't use
+~tailscale funnel~, which makes it public.
+
+Wait for a few seconds after opening the app, to make sure everything is cached
+in the browser for offline reading. Enjoy reading!
+
+** Development
+
 - Install the latest version of [[https://nightly.dune.build/][dune nightly]]. (works only on Linux and MacOS,
   currently)
 
@@ -34,25 +75,24 @@ overview of how it works.
   dependencies, and install them using your system's package manager (like
   ~apt~, ~homebew~, etc.)
 
-- Run ~dune build~. This will install all the dependencies including an OCaml
-  compiler, and could take a while.
+- Install the vendored JS dependencies (used for reading entries aloud) using
+  ~npm ci --prefix web/vendor~. The build needs them.
 
-** Usage Instructions
+- Run ~dune build -w @web/dist~. The first build installs all the dependencies
+  including an OCaml compiler, and could take a while. The complete web app is
+  built in =_build/default/web/dist/=, and rebuilt when you make changes.
 
-- Set ~ELFEED_USERNAME~ and ~ELFEED_PASSWORD~ environment variables to restrict
-  access to yourself.
+- Point ~elfeed-web-data-root~ at the =dist/= directory, and open
+  http://localhost:8080/elfeed/.
 
-- Run ~dune exec -- elfeed-offline~ to start the Dream server
+  #+begin_src emacs-lisp
+    (setq elfeed-web-data-root "/path/to/elfeed-offline/_build/default/web/dist/")
+  #+end_src
 
-- Run the ~scripts/make-cert.sh~ script to create SSL certificates. This is
-  necessary for the service worker to work correctly, when accessing from a
-  different device than the server. Follow the instructions in the script to
-  copy and add the additional certificates to your mobile phone.
+- Run the tests using ~dune test~.
 
-- Access the server in your browser. Use ~https://<hostname>.local:9000~ to
-  have everything working even with dynamic IPs.
+- ~dune exec -- elfeed-offline-generate-sample~ generates sample data for the
+  [[https://elfeed-offline.muse-amuse.in/][demo]] in =web/elfeed/=. CI deploys the demo from =main=, with the app
+  under =/elfeed/= and the sample data in place of the Elfeed API.
 
-- Wait for a few seconds to make sure everything is cached in the browser for
-  offline reading.
-
-- Enjoy reading!
+- ~scripts/release.sh <version>~ builds the release tarball.
