@@ -4,14 +4,6 @@
  (modules app)
  (libraries brr elfeed_offline_web brr-lwd lwd))
 
-(rule
- ;; Useful for GitHub pages
- (mode promote)
- (target app.js)
- (deps app.bc.js)
- (action
-  (copy %{deps} %{target})))
-
 ; Library shared between the web app and the service worker
 
 (library

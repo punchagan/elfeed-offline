@@ -4,14 +4,6 @@
  (modules sw)
  (libraries brr ptime ptime.clock elfeed_shared))
 
-(rule
- ;; Useful for GitHub pages
- (mode promote)
- (target sw.js)
- (deps sw.bc.js)
- (action
-  (copy %{deps} %{target})))
-
 ;; The complete web app, as Emacs serves it from `elfeed-web-data-root', under
 ;; dist/. Build it with `dune build @web/dist'. It includes the vendored
 ;; phonon-tts code, so run `npm ci --prefix web/vendor' first.
@@ -23,8 +15,6 @@
  (copy_files ../{index,start}.html)
  (copy_files ../manifest.webmanifest)
  (copy_files ../favicon.ico)
- ;; NOTE: Copy the compiled JS directly, not the promoted files, since promote
- ;; rules are ignored in release builds (dune build -p/--release)
  (rule
   (copy ../sw.bc.js sw.js))
  (subdir
