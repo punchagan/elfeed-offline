@@ -1,3 +1,0 @@
-(library
- (name elfeed_offline)
- (libraries dream lwt cohttp cohttp-lwt-unix))

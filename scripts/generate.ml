@@ -69,8 +69,7 @@ let entry_to_json feed_url feed_title (entry : Syndic.Atom.entry) =
       | None ->
           "" )
   in
-  let wrapped_content = Elfeed_offline.Proxy.wrapped_html content in
-  let content_hash = hash_content wrapped_content ^ ".html" in
+  let content_hash = hash_content content ^ ".html" in
   let date =
     match entry.Syndic.Atom.published with
     | Some date ->
@@ -86,7 +85,7 @@ let entry_to_json feed_url feed_title (entry : Syndic.Atom.entry) =
     ; ("title", `String title)
     ; ("link", `String link)
     ; ("content", `String content_hash)
-    ; ("full_content", `String wrapped_content)
+    ; ("full_content", `String content)
     ; ("date", `Float date_ms)
     ; ("tags", `List (List.map (fun t -> `String t) tags))
     ; ("feed", `Assoc [("title", `String feed_title); ("url", `String feed_url)])
@@ -146,11 +145,7 @@ let () =
       in
       Lwt.return sorted_entries )
   in
-  (* Write start_html *)
-  let oc = open_out "web/start.html" in
-  output_string oc (Elfeed_offline.Proxy.start_html ~is_static:true) ;
-  close_out oc ;
-  Printf.printf "Generated start.html page entries\n" ;
+  (* TODO: Add indicator about page being static *)
   (* Write JSON output *)
   let elfeed_dir = "web/elfeed" in
   if not (Sys.file_exists elfeed_dir && Sys.is_directory elfeed_dir) then
