@@ -48,3 +48,10 @@ let toggle_query_term text =
   let current_q = Lwd.peek State.state.search_query |> Jstr.of_string in
   let new_q = add_or_remove_substring current_q text in
   set_if_changed State.state.search_query (Jstr.to_string new_q)
+
+let replace_iframe_location (el : El.t) (path : Jstr.t) =
+  let win = Jv.get (El.to_jv el) "contentWindow" in
+  let loc = Jv.get win "location" in
+  let pathname = Jv.get loc "pathname" in
+  if not (Jstr.equal (Jv.to_jstr pathname) path) then
+    ignore @@ Jv.call loc "replace" [|Jv.of_jstr path|]

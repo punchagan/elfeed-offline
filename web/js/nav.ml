@@ -31,13 +31,6 @@ let set_open_original (href_opt : Jstr.t option) =
       El.set_class (Jstr.v "muted") true link_el ;
       El.set_at (Jstr.v "aria-disabled") (Some (Jstr.v "true")) link_el
 
-let replace_iframe_location (el : El.t) (path : Jstr.t) =
-  let win = Jv.get (El.to_jv el) "contentWindow" in
-  let loc = Jv.get win "location" in
-  let pathname = Jv.get loc "pathname" in
-  if not (Jstr.equal (Jv.to_jstr pathname) path) then
-    ignore @@ Jv.call loc "replace" [|Jv.of_jstr path|]
-
 let render_nav ~selected ~visible_entries opened =
   let has_share_api = Jv.get Jv.global "navigator" |> Jv.has "share" in
   let mark_read_btn = get_element_by_id_exn "mark-read" in
@@ -65,12 +58,6 @@ let render_nav ~selected ~visible_entries opened =
       | None ->
           ()
       | Some entry ->
-          (* Set IFrame source if required *)
-          let content_el = get_element_by_id_exn "content" in
-          let content_url =
-            Printf.sprintf "/elfeed/content/%s" entry.content_hash |> Jstr.v
-          in
-          replace_iframe_location content_el content_url ;
           (* Show the entry-nav section *)
           set_button_visible entry_nav_el true ;
           (* Read/Unread buttons *)

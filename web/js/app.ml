@@ -415,6 +415,35 @@ let hookup_search_query_value () =
       G.request_animation_frame (fun _ -> render ()) |> ignore ) ;
   render ()
 
+let hookup_iframe_url () =
+  let root =
+    (* NOTE: opened webid could get set much earlier than the entries have been
+       fetched, and the entry may not be found in the state.entries. We use
+       visible_entries as a proxy for data being fetched. *)
+    Lwd.map2 (Lwd.get State.state.opened) (Lwd.get State.state.visible_entries)
+      ~f:(fun opened visible_entries -> opened )
+    |> Lwd.observe
+  in
+  let render () =
+    let opened = Lwd.quick_sample root in
+    let iframe = get_element_by_id_exn "content" in
+    match opened with
+    | Some webid -> (
+      match Hashtbl.find_opt State.state.entries webid with
+      | Some entry ->
+          let content_url =
+            Printf.sprintf "/elfeed/content/%s" entry.content_hash |> Jstr.v
+          in
+          Util.replace_iframe_location iframe content_url
+      | None ->
+          () )
+    | None ->
+        Util.replace_iframe_location iframe (Jstr.v "/start.html")
+  in
+  Lwd.set_on_invalidate root (fun _ ->
+      G.request_animation_frame (fun _ -> render ()) |> ignore ) ;
+  render ()
+
 let () =
   setup_handlers () ;
   Player.init () ;
@@ -428,6 +457,7 @@ let () =
   Location.hook_location_update () ;
   hookup_reading_mode () ;
   hookup_search_query_value () ;
+  hookup_iframe_url () ;
   (* Setup heartbeat *)
   Heartbeat.heartbeat () ;
   request_offline_tags ()

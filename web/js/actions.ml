@@ -79,8 +79,6 @@ let open_selected_entry () =
           Lwd.set State.state.opened (Some webid) )
 
 let close_entry () =
-  let content_el = get_element_by_id_exn "content" in
-  El.set_at At.Name.src (Some (Jstr.v "/start.html")) content_el ;
   Lwd.set State.state.opened None ;
   Lwd.set State.state.reading false ;
   set_status_msg ""
