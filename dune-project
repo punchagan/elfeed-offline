@@ -15,7 +15,7 @@
 
 (package
  (name elfeed-offline)
- (version 0.1.1)
+ (version 0.2.0)
  (synopsis "Offline-first Elfeed (proxy) server with PWA")
  (description
   "Dream-based proxy + offline PWA, caches entries and syncs tags.")
