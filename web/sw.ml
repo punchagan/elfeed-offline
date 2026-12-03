@@ -42,6 +42,69 @@ module Config = struct
   let alternate_query = "@999-days-old"
 end
 
+module WrapContent = struct
+  let wrap_html html =
+    Printf.sprintf
+      {|
+<!doctype html>
+<html>
+    <head>
+        <style type='text/css'>
+        :root {
+            color-scheme: light dark;
+        }
+        body {
+            margin: 0 auto;
+            max-width: 540px;
+            padding: 0 8px;
+        }
+        img {
+            max-width: 100%%;
+            height: auto;
+            object-fit: contain;
+        }
+        iframe {
+            max-width: 100%%;
+            object-fit: contain;
+        }
+        pre {
+            overflow-x: auto;
+        }
+        </style>
+        <meta charset='utf-8' />
+        <base target='_blank' />
+    </head>
+    <body>
+        %s
+    </body>
+</html>
+|}
+      html
+
+  let html_response ~status html =
+    let headers =
+      Fetch.Headers.of_assoc
+        [(Jstr.v "content-type", Jstr.v "text/html; charset=utf-8")]
+    in
+    let init = Fetch.Response.init ~headers ~status () in
+    let body = Fetch.Body.of_jstr (Jstr.v (wrap_html html)) in
+    Fetch.Response.v ~init ~body ()
+
+  let wrap_content response =
+    let error status msg =
+      Fut.ok (html_response ~status ("<h1>" ^ msg ^ "</h1>"))
+    in
+    Fut.bind response (function
+      | Error _ ->
+          error 503 "Can't reach Emacs, and this article isn't cached."
+      | Ok r when not (Fetch.Response.ok r) ->
+          error (Fetch.Response.status r) "Failed to load this article."
+      | Ok r ->
+          let open Fut.Result_syntax in
+          let* body = Fetch.Response.as_body r |> Fetch.Body.text in
+          Fut.ok (html_response ~status:200 (Jstr.to_string body)) )
+end
+
 (** Helpers to return content by strategy  *)
 module Fetch_strategy = struct
   let _network_request_and_cache ~cache request =
@@ -565,12 +628,9 @@ let on_fetch e =
           Fetch_strategy.cache_first_with_refresh request Config.c_shell
         in
         Fetch.Ev.respond_with e response
-    (* Content at a hash would never change. Ideally, this should be the case
-       but note that we return a "wrapped" HTML which could change. Invalidate
-       the cache for such cases by bumping up the version number. *)
     | s when Jstr.starts_with ~prefix:(Jstr.of_string "/elfeed/content") path ->
         let response = Fetch_strategy.cache_first request Config.c_content in
-        Fetch.Ev.respond_with e response
+        Fetch.Ev.respond_with e (WrapContent.wrap_content response)
     (* Vendored TTS assets. This wouldn't change until we update the vendored
        code. In such cases, we invalidate the cache by bumping up the version
        number. *)
