@@ -32,17 +32,19 @@ let set_status txt =
   let status_el = get_element_by_id_exn "status" in
   set_text status_el txt
 
-let submit_search_form () =
-  let submit = Ev.Type.create (Jstr.v "submit") in
-  let submit_event = Ev.create submit in
-  let form_el = get_element_by_id_exn "search-form" in
-  Ev.dispatch submit_event (El.as_target form_el) |> ignore
-
 let get_query () =
   let q_el = get_element_by_id_exn "q" in
   El.prop El.Prop.value q_el |> Jstr.trim
 
 let set_query q =
   let q_el = get_element_by_id_exn "q" in
-  El.set_prop El.Prop.value q q_el ;
-  State.state.search_query <- Jstr.to_string q
+  El.set_prop El.Prop.value q q_el
+
+let set_if_changed var new_value =
+  let current_value = Lwd.peek var in
+  if current_value <> new_value then Lwd.set var new_value
+
+let toggle_query_term text =
+  let current_q = Lwd.peek State.state.search_query |> Jstr.of_string in
+  let new_q = add_or_remove_substring current_q text in
+  set_if_changed State.state.search_query (Jstr.to_string new_q)

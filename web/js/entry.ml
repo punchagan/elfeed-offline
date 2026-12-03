@@ -17,10 +17,7 @@ let search_add_remove_tag evt =
   in
   let tag_text = String.sub tag_text 1 (String.length tag_text - 1) in
   let tag_text = String.cat "+" tag_text |> Jstr.of_string in
-  let q_el = Util.get_element_by_id_exn "q" in
-  let current_q = El.prop El.Prop.value q_el in
-  let new_q = Util.add_or_remove_substring current_q tag_text in
-  Util.set_query new_q ; Util.submit_search_form ()
+  Util.toggle_query_term tag_text
 
 let search_add_remove_feed_url evt =
   Ev.prevent_default evt ;
@@ -36,10 +33,7 @@ let search_add_remove_feed_url evt =
       ()
   | Some feed_url ->
       let search_text = Printf.sprintf "=%s" feed_url |> Jstr.v in
-      let q_el = Util.get_element_by_id_exn "q" in
-      let current_q = El.prop El.Prop.value q_el in
-      let new_q = Util.add_or_remove_substring current_q search_text in
-      Util.set_query new_q ; Util.submit_search_form ()
+      Util.toggle_query_term search_text
 
 let entry_of_jv e : State.entry =
   let title = Jv.get e "title" |> Jv.to_string in

@@ -25,7 +25,7 @@ let apply_tag_updates () =
 
 let refilter_entries () =
   (* Re-filter results based on updated tags and current query *)
-  let query = get_query () |> Jstr.to_string in
+  let query = Lwd.peek State.state.search_query in
   let visible_entries =
     State.state.results
     |> List.filter_map (fun webid -> Hashtbl.find_opt State.state.entries webid)
@@ -185,7 +185,7 @@ let display_results response =
 
 let do_search () =
   let base = "/elfeed/search?q=" |> Jstr.of_string in
-  let q = get_query () in
+  let q = Lwd.peek State.state.search_query |> Jstr.of_string in
   match q |> Uri.encode_component with
   | Error e ->
       let msg =
@@ -331,44 +331,28 @@ let confirm_mark_all_as_read evt =
       if String.equal user_input expected_input then mark_all_as_read ()
       else set_status "Mark all as read cancelled."
 
-let search_add_remove_starred evt =
-  let q_el = get_element_by_id_exn "q" in
-  let current_q = El.prop El.Prop.value q_el in
-  let text = Jstr.v "+starred" in
-  let new_q = add_or_remove_substring current_q text in
-  set_query new_q ; search ()
+let search_add_remove_starred evt = Util.toggle_query_term (Jstr.v "+starred")
 
-let search_add_remove_unread evt =
-  let q_el = get_element_by_id_exn "q" in
-  let current_q = El.prop El.Prop.value q_el in
-  let text = Jstr.v "+unread" in
-  let new_q = add_or_remove_substring current_q text in
-  set_query new_q ; search ()
+let search_add_remove_unread evt = Util.toggle_query_term (Jstr.v "+unread")
 
 let setup_handlers () =
   (* Hook up keyboard nav handler *)
   Keyboard_nav.setup_keyboard_handlers () ;
-  (* Hook up changes to q input *)
-  let q_el = get_element_by_id_exn "q" in
-  Ev.listen Ev.change
-    (fun _e ->
-      let q = El.prop El.Prop.value q_el |> Jstr.trim in
-      State.state.search_query <- Jstr.to_string q )
-    (El.as_target q_el)
-  |> ignore ;
   (* Hook up hashchange so that history works correctly *)
   Ev.listen Ev.hashchange
-    (fun _e ->
-      Location.set_state_from_location_hash () ;
-      Util.set_query (Jstr.of_string State.state.search_query) ;
-      search () )
+    (fun _e -> Location.set_state_from_location_hash ())
     (Window.as_target G.window)
   |> ignore ;
   (* Hook up search-form submit event handler *)
   let form_el = get_element_by_id_exn "search-form" in
   let submit = Ev.Type.create (Jstr.v "submit") in
   Ev.listen submit
-    (fun e -> Ev.prevent_default e ; set_status "searching ..." ; search ())
+    (fun e ->
+      Ev.prevent_default e ;
+      set_status "searching ..." ;
+      (* NOTE: We always set the variable here, since we want to allow firing
+         searches with the same query to display updated data. *)
+      Lwd.set State.state.search_query (get_query () |> Jstr.to_string) )
     (El.as_target form_el)
   |> ignore ;
   (* Hook up save-offline btn click handler *)
@@ -420,6 +404,17 @@ let hookup_reading_mode () =
       G.request_animation_frame (fun _ -> render ()) |> ignore ) ;
   render ()
 
+let hookup_search_query_value () =
+  let root = State.state.search_query |> Lwd.get |> Lwd.observe in
+  let render () =
+    let q = Lwd.quick_sample root in
+    Util.set_query (Jstr.of_string q) ;
+    search ()
+  in
+  Lwd.set_on_invalidate root (fun _ ->
+      G.request_animation_frame (fun _ -> render ()) |> ignore ) ;
+  render ()
+
 let () =
   setup_handlers () ;
   Player.init () ;
@@ -432,10 +427,7 @@ let () =
   Location.set_state_from_location_hash () ;
   Location.hook_location_update () ;
   hookup_reading_mode () ;
+  hookup_search_query_value () ;
   (* Setup heartbeat *)
   Heartbeat.heartbeat () ;
-  request_offline_tags () ;
-  (* Initial load *)
-  let q_el = get_element_by_id_exn "q" in
-  El.set_at At.Name.value (Some (Jstr.of_string State.state.search_query)) q_el ;
-  search ()
+  request_offline_tags ()

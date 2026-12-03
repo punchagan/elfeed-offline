@@ -18,6 +18,8 @@ type tag_map = (string, string list) Hashtbl.t
 type model =
   { mutable entries: entry_map
   ; mutable results: string list
+  ; mutable tags_added: tag_map
+  ; mutable tags_removed: tag_map
   ; opened: string option Lwd.var
   ; selected_index: int option Lwd.var
         (** This is used to keep track of the index of the currently selected entry to
@@ -25,9 +27,7 @@ type model =
       exclude the currently selected entry, for instance, the current search
       results only contain unread items, and the currently selected entry is
       marked as read. *)
-  ; mutable search_query: string
-  ; mutable tags_added: tag_map
-  ; mutable tags_removed: tag_map
+  ; search_query: string Lwd.var
   ; reading: bool Lwd.var
   ; visible_entries: string list Lwd.var }
 
@@ -36,7 +36,7 @@ let state =
   ; results= []
   ; opened= Lwd.var None
   ; selected_index= Lwd.var (Some 0)
-  ; search_query= "@30-days-ago +unread"
+  ; search_query= Lwd.var "@30-days-ago +unread"
   ; tags_added= Hashtbl.create 10
   ; tags_removed= Hashtbl.create 10
   ; reading= Lwd.var false
