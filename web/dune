@@ -11,3 +11,52 @@
  (deps sw.bc.js)
  (action
   (copy %{deps} %{target})))
+
+;; The complete web app, as Emacs serves it from `elfeed-web-data-root', under
+;; dist/. Build it with `dune build @web/dist'. It includes the vendored
+;; phonon-tts code, so run `npm ci --prefix web/vendor' first.
+;;
+;; NOTE: Keep this in sync with the shell cached by the service worker.
+
+(subdir
+ dist
+ (copy_files ../{index,start}.html)
+ (copy_files ../manifest.webmanifest)
+ (copy_files ../favicon.ico)
+ ;; NOTE: Copy the compiled JS directly, not the promoted files, since promote
+ ;; rules are ignored in release builds (dune build -p/--release)
+ (rule
+  (copy ../sw.bc.js sw.js))
+ (subdir
+  css
+  (copy_files ../../css/app.css))
+ (subdir
+  js
+  (rule
+   (copy ../../js/app.bc.js app.js)))
+ (subdir
+  icons
+  (copy_files ../../icons/*.png))
+ (subdir
+  screenshots
+  (copy_files ../../screenshots/*.png))
+ ;; phonon-tts has nested directories, so copy it as a directory target
+ (subdir
+  vendor/node_modules
+  (rule
+   (targets
+    (dir phonon-tts))
+   (deps
+    (source_tree %{workspace_root}/web/vendor/node_modules/phonon-tts))
+   (action
+    (run cp -R %{workspace_root}/web/vendor/node_modules/phonon-tts .)))))
+
+(alias
+ (name dist)
+ (deps
+  (glob_files dist/*)
+  (glob_files dist/css/*)
+  (glob_files dist/js/*)
+  (glob_files dist/icons/*)
+  (glob_files dist/screenshots/*)
+  dist/vendor/node_modules/phonon-tts))

@@ -32,15 +32,23 @@ jobs:
       - name: Generate sample data
         run: |
           dune exec -- elfeed-offline-generate-sample
-          # Copy phonon-tts code for serving on static site
-          mv web/vendor/node_modules/phonon-tts/ web/tts/
-          rm -rf web/vendor/
-          echo "elfeed-offline.muse-amuse.in" > web/CNAME
-      - name: Upload web/ to GitHub Pages
-        if: ${{ matrix.runs-on == 'ubuntu-latest' && github.ref == 'refs/heads/main' }}
+      - name: Assemble the static site
+        run: |
+          # The app lives under /elfeed/, like when Emacs serves it. The sample
+          # data from web/elfeed/ goes next to it, where the Elfeed API would be.
+          dune build @web/dist
+          mkdir -p site
+          cp -r _build/default/web/dist site/elfeed
+          chmod -R u+w site
+          cp -r web/elfeed/search web/elfeed/content site/elfeed/
+          printf '<!doctype html><meta http-equiv="refresh" content="0; url=elfeed/">\n' \
+            > site/index.html
+          echo "elfeed-offline.muse-amuse.in" > site/CNAME
+      - name: Upload site/ to GitHub Pages
+        if: ${{ github.ref == 'refs/heads/main' }}
         uses: actions/upload-pages-artifact@v3
         with:
-          path: web
+          path: site
       - name: Deploy
         if: ${{ matrix.runs-on == 'ubuntu-latest' && github.ref == 'refs/heads/main' }}
         uses: actions/deploy-pages@v4

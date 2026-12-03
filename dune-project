@@ -1,5 +1,7 @@
 (lang dune 3.21)
 
+(using directory-targets 0.1)
+
 (name elfeed-offline)
 
 (source
