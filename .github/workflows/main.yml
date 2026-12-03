@@ -10,10 +10,7 @@ on:
 
 jobs:
   build:
-    strategy:
-      matrix:
-        runs-on: [ubuntu-latest, macos-latest]
-    runs-on: ${{ matrix.runs-on }}
+    runs-on: ubuntu-latest
 
     permissions:
       contents: read
@@ -50,5 +47,5 @@ jobs:
         with:
           path: site
       - name: Deploy
-        if: ${{ matrix.runs-on == 'ubuntu-latest' && github.ref == 'refs/heads/main' }}
+        if: ${{ github.ref == 'refs/heads/main' }}
         uses: actions/deploy-pages@v4
