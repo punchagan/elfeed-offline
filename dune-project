@@ -16,12 +16,11 @@
 (package
  (name elfeed-offline)
  (version 0.2.0)
- (synopsis "Offline-first Elfeed (proxy) server with PWA")
+ (synopsis "Offline-first Elfeed PWA")
  (description
-  "Dream-based proxy + offline PWA, caches entries and syncs tags.")
+  "JS of OCaml based offline PWA, caches entries and syncs tags.")
  (depends
   ocaml
-  dream
   cohttp
   cohttp-lwt-unix
   lwt
@@ -31,11 +30,10 @@
   astring
   lwd
   brr-lwd
-  ;; to generate web content as OCaml module
-  crunch
   ;; to generate sample data
+  yojson
   syndic)
  (tags
-  ("elfeed" "rss" "feeds" "PWA" "offline" "proxy" "dream")))
+ ("elfeed" "rss" "feeds" "PWA" "offline" "emacs")))
 
 ; See the complete stanza docs at https://dune.readthedocs.io/en/stable/reference/dune-project/index.html
