@@ -41,6 +41,13 @@ jobs:
           printf '<!doctype html><meta http-equiv="refresh" content="0; url=elfeed/">\n' \
             > site/index.html
           echo "elfeed-offline.muse-amuse.in" > site/CNAME
+          # A tarball of the latest web app, built from main, without the sample
+          # data. Unpacks into elfeed-offline/.
+          mkdir -p tarball
+          cp -r _build/default/web/dist tarball/elfeed-offline
+          chmod -R u+w tarball
+          cp README.org LICENSE tarball/elfeed-offline/
+          tar --format=posix -czf site/elfeed-offline.tar.gz -C tarball elfeed-offline
       - name: Upload site/ to GitHub Pages
         if: ${{ github.ref == 'refs/heads/main' }}
         uses: actions/upload-pages-artifact@v3

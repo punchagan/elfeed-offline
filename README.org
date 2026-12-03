@@ -14,7 +14,10 @@ offline reading and syncs tag changes when you are back online.
 - Install and configure [[https://github.com/emacs-elfeed/elfeed/][~elfeed~]] and the [[https://github.com/emacs-elfeed/elfeed-web][~elfeed-web~]] packages.
 
 - Download the latest ~elfeed-offline-<version>.tar.gz~ from the [[https://github.com/punchagan/elfeed-offline/releases][releases page]],
-  and unpack it somewhere, for example in =~/.local/share/=.
+  and unpack it somewhere, for example in =~/.local/share/=. To try the latest
+  development version instead, download
+  https://elfeed-offline.muse-amuse.in/elfeed-offline.tar.gz, which is rebuilt
+  on every change, and unpacks into =elfeed-offline/=.
 
 - Point ~elfeed-web-data-root~ at the unpacked directory, so that the Elfeed
   web server serves Elfeed-offline instead of its default UI. Keep the trailing
