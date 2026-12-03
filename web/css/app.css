@@ -57,13 +57,13 @@ search input {
 }
 #reader-controls {
     display: grid;
-    grid-template-columns: 420px 1fr;
+    grid-template-columns: min(40%, 540px) 1fr;
     align-items: center;
     border-bottom: 1px solid #ccc;
 }
 main {
     display: grid;
-    grid-template-columns: 420px 1fr;
+    grid-template-columns: min(40%, 540px) 1fr;
     height: calc(100vh - var(--top-section-height));
 }
 #results {

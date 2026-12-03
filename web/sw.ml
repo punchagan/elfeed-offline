@@ -8,9 +8,9 @@ module Msg = Elfeed_shared.Elfeed_message
 
 (** Configuration for caches and resources to cache  *)
 module Config = struct
-  let c_shell = "shell-v3" |> Jstr.v
+  let c_shell = "shell-v4" |> Jstr.v
 
-  let c_content = "content-v3" |> Jstr.v
+  let c_content = "content-v4" |> Jstr.v
 
   let c_tts = "tts-v1" |> Jstr.v
 

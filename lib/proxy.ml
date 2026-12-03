@@ -18,13 +18,8 @@ let wrapped_html html =
         }
         body {
             margin: 0 auto;
-            max-width: 60%%;
-        }
-        @media (max-width: 600px) {
-            body {
-                max-width: none;
-                padding: 0 8px;
-            }
+            max-width: 540px;
+            padding: 0 8px;
         }
         img {
             max-width: 100%%;
@@ -34,6 +29,9 @@ let wrapped_html html =
         iframe {
             max-width: 100%%;
             object-fit: contain;
+        }
+        pre {
+            overflow-x: auto;
         }
         </style>
         <meta charset='utf-8' />
