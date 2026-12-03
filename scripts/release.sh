@@ -1,19 +1,24 @@
 #!/usr/bin/env bash
 
+# Build the web app and package it as a tarball, to be served by the Elfeed web
+# server from `elfeed-web-data-root'. The output doesn't depend on the platform.
+#
+# Needs the vendored JS dependencies: npm ci --prefix web/vendor
+
 set -xeuo pipefail
 
-PLATFORM="${1:?platform name required}"
-VERSION="${2:-dev}"
+VERSION="${1:-dev}"
+OUT_NAME="elfeed-offline-${VERSION}"
 
-# Build the project
+# Build the web app
 echo "Building elfeed-offline version ${VERSION}..."
-dune build @install --release --only-packages elfeed-offline --display=short
+dune build --release @web/dist --display=short
 
-# Create a tarball of the project
-OUT_NAME="elfeed-offline-${VERSION}-${PLATFORM}"
-mkdir -p "$OUT_NAME"
-cp -rlf _build/install/default/bin/elfeed-offline "$OUT_NAME"
-cp -rlf _build/install/default/doc/elfeed-offline/{README.org,LICENSE} "$OUT_NAME"
+# Create a tarball of the web app
+rm -rf "$OUT_NAME" "$OUT_NAME.tar.gz" "$OUT_NAME.tar.gz.sha256"
+cp -r _build/default/web/dist "$OUT_NAME"
+chmod -R u+w "$OUT_NAME"
+cp README.org LICENSE "$OUT_NAME"
 tar --format=posix -cf "$OUT_NAME.tar" "$OUT_NAME"
-gzip -v9 "${OUT_NAME}.tar"
-shasum -a 256 "${OUT_NAME}.tar.gz" > "${OUT_NAME}.tar.gz.sha256"
+gzip -v9 "$OUT_NAME.tar"
+shasum -a 256 "$OUT_NAME.tar.gz" > "$OUT_NAME.tar.gz.sha256"
