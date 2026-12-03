@@ -10,6 +10,20 @@ overview of how it works.
 - Configure [[https://github.com/skeeto/elfeed/][Elfeed]] and start the Elfeed web server using ~M-x elfeed-web-start~
   in Emacs.
 
+- Set ~elfeed-web-webid-seed~ to a fixed, private string in your Emacs config.
+
+  #+begin_src emacs-lisp
+    (setq elfeed-web-webid-seed "some-long-random-string")
+  #+end_src
+
+  By default, ~elfeed-web~ generates a random seed in every Emacs session,
+  which changes the IDs of all the entries. Any tag changes made offline are
+  *lost* if Emacs is restarted before they are synced. Changing the seed also
+  changes the IDs, so sync any pending changes before setting it.
+
+  If your Emacs config is public, keep the seed in a private file, like
+  =~/.authinfo.gpg=, and read it using ~auth-source~.
+
 - Install the latest version of [[https://nightly.dune.build/][dune nightly]]. (works only on Linux and MacOS,
   currently)
 
