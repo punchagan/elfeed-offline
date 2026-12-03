@@ -53,5 +53,13 @@ let replace_iframe_location (el : El.t) (path : Jstr.t) =
   let win = Jv.get (El.to_jv el) "contentWindow" in
   let loc = Jv.get win "location" in
   let pathname = Jv.get loc "pathname" in
-  if not (Jstr.equal (Jv.to_jstr pathname) path) then
-    ignore @@ Jv.call loc "replace" [|Jv.of_jstr path|]
+  if not (Jstr.equal (Jv.to_jstr pathname) path) then (
+    ignore @@ Jv.call loc "replace" [|Jv.of_jstr path|] ;
+    (* Clear iframe body for visual feedback  *)
+    let doc = Jv.get (El.to_jv el) "contentDocument" in
+    match Jv.find doc "body" with
+    | Some body ->
+        let loading = El.v (Jstr.v "span") [El.txt (Jstr.v "Loading ...")] in
+        El.set_children (El.of_jv body) [loading]
+    | None ->
+        () )
