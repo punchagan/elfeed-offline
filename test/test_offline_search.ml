@@ -79,13 +79,15 @@ let toggle_term_tests =
     ; ("@30-days-ago +unread +starred", "+unread", "@30-days-ago +starred")
     ; ("a  +unread  b", "+unread", "a b")
     ; ("=https://example.com/feed", "=https://example.com/feed", "")
-    ; (* BUG: terms are matched as substrings, not whole terms. These document
-         the current behaviour; fix them along with the whole-term toggle. *)
-      ("+technology", "+tech", "nology")
-    ; ("+technology +tech", "+tech", "nology +tech")
+    ; ("+tech +unread +tech", "+tech", "+unread")
+    ; (* Only whole terms match *)
+      ("+technology", "+tech", "+technology +tech")
+    ; ("+technology +tech", "+tech", "+technology")
     ; ( "=https://example.com/feed/comments"
       , "=https://example.com/feed"
-      , "/comments" ) ]
+      , "=https://example.com/feed/comments =https://example.com/feed" )
+    ; (* Spaces between terms are normalised *)
+      ("a   b", "+unread", "a b +unread") ]
   in
   List.map
     (fun (query, term, expected) ->
