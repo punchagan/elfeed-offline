@@ -4,11 +4,16 @@ open Brr_lwd
 let set_state_from_location_hash () =
   let location = G.window |> Window.location in
   let params = Uri.fragment_params location in
-  ( match Uri.Params.find (Jstr.v "q") params with
-  | None ->
-      ()
-  | Some v ->
-      Util.set_if_changed State.state.search_query (Jstr.to_string v) ) ;
+  (* A URL without q means the default query, e.g. after going Back to the
+     start. An empty q is an empty query. *)
+  let query =
+    match Uri.Params.find (Jstr.v "q") params with
+    | None ->
+        Elfeed_shared.Defaults.search_query
+    | Some v ->
+        Jstr.to_string v
+  in
+  Util.set_if_changed State.state.search_query query ;
   (* Only set values that changed: every set re-renders the navbar and re-runs
      the focus effect, and this runs on every hashchange. *)
   let opened =
@@ -26,9 +31,8 @@ let set_state_from_location_hash () =
 
 let set_location_hash ~reading ~query opened =
   let location = G.window |> Window.location in
-  let fragments_assoc =
-    if query <> "" then [(Jstr.v "q", Jstr.v query)] else []
-  in
+  (* Always write q, even when empty: a missing q means the default query *)
+  let fragments_assoc = [(Jstr.v "q", Jstr.v query)] in
   let fragments_assoc =
     if reading then (Jstr.v "reading", Jstr.v "1") :: fragments_assoc
     else fragments_assoc

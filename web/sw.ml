@@ -37,7 +37,7 @@ module Config = struct
     ; "/elfeed/screenshots/desktop.png" ]
     |> List.map Jstr.v
 
-  let default_query = "@30-days-ago +unread"
+  let default_query = Elfeed_shared.Defaults.search_query
 
   let alternate_query = "@999-days-old"
 end
