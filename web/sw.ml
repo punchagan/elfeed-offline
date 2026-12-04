@@ -39,7 +39,7 @@ module Config = struct
 
   let default_query = Elfeed_shared.Defaults.search_query
 
-  let alternate_query = "@999-days-old"
+  let alternate_query = Elfeed_shared.Defaults.offline_query
 end
 
 module WrapContent = struct
