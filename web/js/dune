@@ -17,6 +17,7 @@
  (name elfeed_offline_web)
  (modules
   offline_search
+  selection
   state
   util
   entry

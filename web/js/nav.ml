@@ -72,27 +72,12 @@ let render_nav ~selected ~visible_entries opened =
           set_button_enabled unstar_btn entry.is_starred ;
           set_button_visible star_btn (not entry.is_starred) ;
           set_button_visible unstar_btn entry.is_starred ;
-          (* Next/Prev buttons *)
-          let current_index =
-            List.find_index (fun id -> id = opened_id) visible_entries
-          in
-          let index_ =
-            if Option.is_some current_index then current_index else selected
-          in
-          ( match index_ with
-          | None ->
-              set_button_enabled next_btn_el false ;
-              set_button_enabled prev_btn_el false
-          | Some index ->
-              let has_next =
-                (* Enable next button if the currently opened item is not in
-                   the results list, and there's only one item remaining. *)
-                (List.length visible_entries = 1 && current_index = None)
-                || index < List.length visible_entries - 1
-              in
-              set_button_enabled next_btn_el has_next ;
-              let has_prev = index > 0 in
-              set_button_enabled prev_btn_el has_prev ) ;
+          (* Next/Prev buttons: the same checks as n and p *)
+          let results = visible_entries in
+          set_button_enabled next_btn_el
+            (Option.is_some (Selection.next ~results ~selected opened_id)) ;
+          set_button_enabled prev_btn_el
+            (Option.is_some (Selection.prev ~results opened_id)) ;
           (* Other buttons *)
           set_button_enabled close_btn_el true ;
           set_button_visible share_btn has_share_api ;

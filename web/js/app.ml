@@ -8,7 +8,11 @@ open Nav
 module Msg = Elfeed_shared.Elfeed_message
 open Brr_lwd
 
-let entries_doc = Lwd.get State.update_entries |> Lwd.map ~f:(fun _ -> ())
+(* Also refilter when the opened entry changes, to drop the previously opened
+   one if it no longer matches the query *)
+let entries_doc =
+  Lwd.map2 (Lwd.get State.update_entries) (Lwd.get State.state.opened)
+    ~f:(fun _ _ -> ())
 
 let apply_tag_updates () =
   let webids_to_update =
@@ -26,33 +30,34 @@ let apply_tag_updates () =
 let refilter_entries () =
   (* Re-filter results based on updated tags and current query *)
   let query = Lwd.peek State.state.search_query in
-  let visible_entries =
+  let matching =
     State.state.results
     |> List.filter_map (fun webid -> Hashtbl.find_opt State.state.entries webid)
     |> Offline_search.filter_results ~query
     |> List.map (fun (e : State.entry) -> e.webid)
   in
+  (* Keep the opened entry where it is, even if it no longer matches *)
+  let opened = Lwd.peek State.state.opened in
+  let visible_entries =
+    State.state.results
+    |> List.filter (fun webid ->
+        Some webid = opened || List.mem webid matching )
+  in
   State.state.results <- visible_entries ;
   Lwd.set State.state.visible_entries visible_entries
 
 let update_selected_index () =
-  ( match Lwd.peek State.state.opened with
-  | Some webid ->
-      let current_index =
-        State.state.results |> List.find_index (fun w -> String.equal w webid)
-      in
-      if Option.is_some current_index then
-        Lwd.set State.state.selected_index current_index
-  | None ->
-      () ) ;
-  (* Keep new last entry selected when marking last entry as read in a view
-     filtering for unread entries. *)
-  let n = List.length State.state.results in
-  match Lwd.peek State.state.selected_index with
-  | Some idx when n > 0 ->
-      if idx >= n then Lwd.set State.state.selected_index (Some (n - 1))
-  | _ ->
-      Lwd.set State.state.selected_index None
+  let results = State.state.results in
+  let selected =
+    match Option.bind (Lwd.peek State.state.opened) (Selection.index_of results)
+    with
+    | Some i ->
+        Some i
+    | None ->
+        Selection.clamp ~n:(List.length results)
+          (Lwd.peek State.state.selected_index)
+  in
+  Util.set_if_changed State.state.selected_index selected
 
 let update_status () =
   let n = List.length State.state.results in

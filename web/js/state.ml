@@ -22,11 +22,7 @@ type model =
   ; mutable tags_removed: tag_map
   ; opened: string option Lwd.var
   ; selected_index: int option Lwd.var
-        (** This is used to keep track of the index of the currently selected entry to
-      be able to navigate to prev/next entries when the results list changes to
-      exclude the currently selected entry, for instance, the current search
-      results only contain unread items, and the currently selected entry is
-      marked as read. *)
+        (** The cursor in [results]: see {!Selection} *)
   ; search_query: string Lwd.var
   ; reading: bool Lwd.var
   ; visible_entries: string list Lwd.var }
@@ -35,7 +31,7 @@ let state =
   { entries= Hashtbl.create 30
   ; results= []
   ; opened= Lwd.var None
-  ; selected_index= Lwd.var (Some 0)
+  ; selected_index= Lwd.var None
   ; search_query= Lwd.var Elfeed_shared.Defaults.search_query
   ; tags_added= Hashtbl.create 10
   ; tags_removed= Hashtbl.create 10

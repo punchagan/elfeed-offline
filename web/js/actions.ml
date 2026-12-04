@@ -83,61 +83,36 @@ let close_entry () =
   Lwd.set State.state.reading false ;
   set_status_msg ""
 
-let open_prev_entry () =
-  match Lwd.peek state.opened with
+let open_index index =
+  match List.nth_opt state.results index with
   | None ->
       ()
-  | Some webid -> (
-      let results = state.results in
-      let current_index =
-        List.find_index (fun id -> id = webid) state.results
-      in
-      match (current_index, Lwd.peek state.selected_index) with
-      | Some index, _ | _, Some index ->
-          if index > 0 then (
-            let prev_webid = List.nth results (index - 1) in
-            Lwd.set State.state.opened (Some prev_webid) ;
-            Lwd.set state.selected_index (Some (index - 1)) )
-      | _ ->
-          () )
+  | Some webid ->
+      Lwd.set state.selected_index (Some index) ;
+      Lwd.set state.opened (Some webid)
+
+let open_prev_entry () =
+  Lwd.peek state.opened
+  |> Option.iter (fun webid ->
+      Selection.prev ~results:state.results webid |> Option.iter open_index )
 
 let open_next_entry () =
-  match Lwd.peek state.opened with
-  | None ->
-      ()
-  | Some webid -> (
-      let results = state.results in
-      let current_index =
-        List.find_index (fun id -> id = webid) state.results
-      in
-      match (current_index, Lwd.peek state.selected_index) with
-      | Some index, _ | _, Some index ->
-          let n = List.length results in
-          if n = 1 || index < n - 1 then (
-            let next_index =
-              if Option.is_some current_index then index + 1 else index
-            in
-            let next_webid = List.nth results next_index in
-            Lwd.set State.state.opened (Some next_webid) ;
-            Lwd.set state.selected_index (Some next_index) )
-      | _ ->
-          () )
+  Lwd.peek state.opened
+  |> Option.iter (fun webid ->
+      Selection.next ~results:state.results
+        ~selected:(Lwd.peek state.selected_index)
+        webid
+      |> Option.iter open_index )
 
 let select_next_entry () =
-  match Lwd.peek state.selected_index with
-  | None ->
-      Lwd.set state.selected_index (Some 0)
-  | Some idx ->
-      let new' = min (List.length state.results - 1) (idx + 1) in
-      Lwd.set state.selected_index (Some new')
+  let n = List.length state.results in
+  Lwd.peek state.selected_index |> Selection.select_next ~n
+  |> Util.set_if_changed state.selected_index
 
 let select_prev_entry () =
-  match Lwd.peek state.selected_index with
-  | None ->
-      Lwd.set state.selected_index (Some (List.length state.results - 1))
-  | Some idx ->
-      let new' = max 0 (idx - 1) in
-      Lwd.set state.selected_index (Some new')
+  let n = List.length state.results in
+  Lwd.peek state.selected_index |> Selection.select_prev ~n
+  |> Util.set_if_changed state.selected_index
 
 let copy_entry_url () =
   let open_entry =
