@@ -207,3 +207,25 @@ let filter_results ~(query : string) (entries : State.entry list) =
       filtered_entries
   | Some limit ->
       List.take limit filtered_entries
+
+module Query = struct
+  (** [toggle_term query term] removes [term] from [query] if it is there, and
+      appends it otherwise.
+
+      NOTE: This matches substrings, not whole terms: with [+technology] in the
+      query, toggling [+tech] leaves [nology] behind. *)
+  let toggle_term query term =
+    match String.find_first ~sub:term query with
+    | Some pos ->
+        let n = String.length term in
+        let before = String.sub query 0 pos |> String.trim in
+        let after =
+          String.sub query (pos + n) (String.length query - pos - n)
+          |> String.trim
+        in
+        if before = "" then after
+        else if after = "" then before
+        else before ^ " " ^ after
+    | None ->
+        if query = "" then term else String.trim query ^ " " ^ term
+end

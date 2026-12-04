@@ -1,22 +1,5 @@
 open Brr
 
-let add_or_remove_substring s sub =
-  match Jstr.find_sub ~sub s with
-  | Some pos ->
-      (* Remove sub from s *)
-      let n = Jstr.length sub in
-      let before = Jstr.sub ~start:0 ~len:pos s |> Jstr.trim in
-      let after =
-        Jstr.sub ~start:(pos + n) ~len:(Jstr.length s - pos - n) s |> Jstr.trim
-      in
-      if Jstr.is_empty before then after
-      else if Jstr.is_empty after then before
-      else Jstr.append before (Jstr.append (Jstr.of_string " ") after)
-  | None ->
-      (* Add sub to s *)
-      if Jstr.is_empty s then sub
-      else Jstr.append (Jstr.trim s) (Jstr.append (Jstr.of_string " ") sub)
-
 let get_element_by_id_exn id =
   match id |> Jstr.of_string |> Document.find_el_by_id G.document with
   | Some el ->
@@ -45,9 +28,11 @@ let set_if_changed var new_value =
   if current_value <> new_value then Lwd.set var new_value
 
 let toggle_query_term text =
-  let current_q = Lwd.peek State.state.search_query |> Jstr.of_string in
-  let new_q = add_or_remove_substring current_q text in
-  set_if_changed State.state.search_query (Jstr.to_string new_q)
+  let current_q = Lwd.peek State.state.search_query in
+  let new_q =
+    Offline_search.Query.toggle_term current_q (Jstr.to_string text)
+  in
+  set_if_changed State.state.search_query new_q
 
 let replace_iframe_location (el : El.t) (path : Jstr.t) =
   let win = Jv.get (El.to_jv el) "contentWindow" in

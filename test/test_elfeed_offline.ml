@@ -5,6 +5,7 @@ let () =
   Alcotest.run "Elfeed Offline Tests"
     [ ("Offline Search: parse_date_tests", OS.parse_date_tests)
     ; ("Offline Search: parse_query_tests", OS.parse_query_tests)
+    ; ("Offline Search: toggle_term_tests", OS.toggle_term_tests)
     ; ("Entry content: split_paragraph_sentences", TP.test_split_sentences)
     ; ("Entry content: equalize_chunk_lengths", TP.test_equalize_chunk_lengths)
     ]

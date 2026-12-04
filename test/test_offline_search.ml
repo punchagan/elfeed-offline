@@ -62,3 +62,35 @@ let parse_query_tests =
           let actual = P.parse_query input in
           Alcotest.(check' ~expected ~actual ~msg:test_name entry_testable) ) )
     test_data
+
+let toggle_term_tests =
+  let test_data =
+    [ (* Adding *)
+      ("", "+unread", "+unread")
+    ; ("@30-days-ago", "+unread", "@30-days-ago +unread")
+    ; ("  @30-days-ago  ", "+unread", "@30-days-ago +unread")
+    ; ( "@30-days-ago"
+      , "=https://example.com/feed"
+      , "@30-days-ago =https://example.com/feed" )
+    ; (* Removing *)
+      ("+unread", "+unread", "")
+    ; ("+unread @30-days-ago", "+unread", "@30-days-ago")
+    ; ("@30-days-ago +unread", "+unread", "@30-days-ago")
+    ; ("@30-days-ago +unread +starred", "+unread", "@30-days-ago +starred")
+    ; ("a  +unread  b", "+unread", "a b")
+    ; ("=https://example.com/feed", "=https://example.com/feed", "")
+    ; (* BUG: terms are matched as substrings, not whole terms. These document
+         the current behaviour; fix them along with the whole-term toggle. *)
+      ("+technology", "+tech", "nology")
+    ; ("+technology +tech", "+tech", "nology +tech")
+    ; ( "=https://example.com/feed/comments"
+      , "=https://example.com/feed"
+      , "/comments" ) ]
+  in
+  List.map
+    (fun (query, term, expected) ->
+      let test_name = Printf.sprintf "toggle_term %S %S" query term in
+      Alcotest.test_case test_name `Quick (fun () ->
+          let actual = OS.Query.toggle_term query term in
+          Alcotest.(check string) test_name expected actual ) )
+    test_data
