@@ -10,6 +10,7 @@ let () =
     ; ("Selection: clamp", Sel.clamp_tests)
     ; ("Selection: select_next, select_prev", Sel.select_tests)
     ; ("Selection: next, prev", Sel.next_prev_tests)
+    ; ("Selection: keep_opened", Sel.keep_opened_tests)
     ; ("Entry content: split_paragraph_sentences", TP.test_split_sentences)
     ; ("Entry content: equalize_chunk_lengths", TP.test_equalize_chunk_lengths)
     ]

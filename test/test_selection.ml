@@ -61,3 +61,28 @@ let next_prev_tests =
   ; case "no prev when opened isn't in the results"
       (fun () -> S.prev ~results "x")
       None ]
+
+let keep_opened_tests =
+  let case name ~old_results ~new_results opened expected =
+    Alcotest.test_case name `Quick (fun () ->
+        Alcotest.(check (list string))
+          name expected
+          (S.keep_opened ~old_results ~new_results opened) )
+  in
+  [ case "still there" ~old_results:["a"; "b"; "c"]
+      ~new_results:["a"; "b"; "c"] "b" ["a"; "b"; "c"]
+  ; case "dropped: goes before the entry that followed it"
+      ~old_results:["a"; "b"; "c"] ~new_results:["a"; "c"] "b" ["a"; "b"; "c"]
+  ; case "dropped, with new entries at the top"
+      ~old_results:["a"; "b"; "c"] ~new_results:["x"; "y"; "a"; "c"] "b"
+      ["x"; "y"; "a"; "b"; "c"]
+  ; case "dropped, and so was the entry that followed it"
+      ~old_results:["a"; "b"; "c"; "d"] ~new_results:["a"; "d"] "b"
+      ["a"; "b"; "d"]
+  ; case "dropped, and nothing that followed it is left"
+      ~old_results:["a"; "b"; "c"] ~new_results:["a"] "b" ["a"; "b"]
+  ; case "dropped, was the last" ~old_results:["a"; "b"] ~new_results:["x"; "a"]
+      "b" ["x"; "a"; "b"]
+  ; case "not in the old results either" ~old_results:["a"; "c"]
+      ~new_results:["a"; "c"] "b" ["a"; "c"]
+  ; case "empty new results" ~old_results:["a"; "b"] ~new_results:[] "b" ["b"] ]

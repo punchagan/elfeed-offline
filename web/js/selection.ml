@@ -34,3 +34,26 @@ let prev ~results opened =
       Some (i - 1)
   | _ ->
       None
+
+(** [keep_opened ~old_results ~new_results opened] keeps [opened] in the
+    results when they are reloaded for the same query, so that you don't lose
+    your place, e.g. after marking it as read in an unread view. If [opened] was
+    in [old_results] and isn't in [new_results], it goes before the first entry
+    that followed it and is still there, or at the end. *)
+let keep_opened ~old_results ~new_results opened =
+  if List.mem opened new_results || not (List.mem opened old_results) then
+    new_results
+  else
+    let rec after = function
+      | [] ->
+          []
+      | x :: rest ->
+          if String.equal x opened then rest else after rest
+    in
+    match List.find_opt (fun w -> List.mem w new_results) (after old_results) with
+    | None ->
+        new_results @ [opened]
+    | Some next ->
+        List.concat_map
+          (fun w -> if String.equal w next then [opened; w] else [w])
+          new_results

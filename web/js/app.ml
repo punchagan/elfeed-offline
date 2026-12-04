@@ -161,7 +161,10 @@ let request_offline_tags () =
       Console.log
         [Jv.of_string "No service worker found when requesting offline tags."]
 
-let update_app_state data =
+(* The query of the results being shown *)
+let shown_query = ref None
+
+let update_app_state ~query data =
   let _entries =
     data |> Jv.to_jv_list
     |> List.filter (Jv.has "content")
@@ -170,11 +173,25 @@ let update_app_state data =
   List.iter
     (fun (e : State.entry) -> Hashtbl.replace State.state.entries e.webid e)
     _entries ;
-  let results = List.map (fun (e : State.entry) -> e.webid) _entries in
+  let new_results = List.map (fun (e : State.entry) -> e.webid) _entries in
+  let results =
+    match Lwd.peek State.state.opened with
+    | Some opened when !shown_query = Some query ->
+        (* The same query reloaded, e.g. with fresh results from Emacs: keep
+           your place *)
+        Selection.keep_opened ~old_results:State.state.results ~new_results
+          opened
+    | _ ->
+        (* A new query: start at the top, unless the opened entry is in it *)
+        if !shown_query <> Some query then
+          Util.set_if_changed State.state.selected_index None ;
+        new_results
+  in
+  shown_query := Some query ;
   State.state.results <- results ;
   State.bump_update_entries ()
 
-let display_results ~is_current response =
+let display_results ~is_current ~query response =
   let open Fut.Result_syntax in
   let* data = response |> Fetch.Response.as_body |> Fetch.Body.json in
   (* Skip it if a newer search started while this one was in flight *)
@@ -182,7 +199,7 @@ let display_results ~is_current response =
     (* NOTE: We are always using offline search, since we are being
          cache-first now. This means any discrepancies between the two searches
          are more likely to be user visible than before. *)
-    update_app_state data ;
+    update_app_state ~query data ;
     match Lwd.peek State.state.opened with
     | Some webid ->
         (* Keep the entry open unless we don't have it's data *)
@@ -213,7 +230,7 @@ let do_search ~is_current =
       let status = Fetch.Response.status response in
       match status with
       | 200 ->
-          display_results ~is_current response
+          display_results ~is_current ~query:(Jstr.to_string q) response
       | 401 ->
           Fut.error
             (Jv.Error.v (Jstr.v "Unauthorized: The server requires a login"))
