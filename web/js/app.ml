@@ -224,6 +224,7 @@ let search () =
   incr search_count ;
   let count = !search_count in
   let is_current () = count = !search_count in
+  set_status "searching ..." ;
   Fut.await (do_search ~is_current) (fun r ->
       match r with
       | _ when not (is_current ()) ->
@@ -359,7 +360,6 @@ let setup_handlers () =
   Ev.listen submit
     (fun e ->
       Ev.prevent_default e ;
-      set_status "searching ..." ;
       (* NOTE: We always set the variable here, since we want to allow firing
          searches with the same query to display updated data. *)
       Lwd.set State.state.search_query (get_query () |> Jstr.to_string) )
