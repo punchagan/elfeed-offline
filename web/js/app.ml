@@ -169,22 +169,28 @@ let update_app_state data =
   State.state.results <- results ;
   State.bump_update_entries ()
 
-let display_results response =
+let display_results ~is_current response =
   let open Fut.Result_syntax in
   let* data = response |> Fetch.Response.as_body |> Fetch.Body.json in
-  (* NOTE: We are always using offline search, since we are being cache-first
-     now. This means any discrepancies between the two searches are more likely
-     to be user visible than before. *)
-  update_app_state data ;
-  ( match Lwd.peek State.state.opened with
-  | Some webid ->
-      (* Keep the entry open unless we don't have it's data *)
-      if not (Hashtbl.mem State.state.entries webid) then Actions.close_entry ()
-  | None ->
-      () ) ;
+  (* Skip it if a newer search started while this one was in flight *)
+  if is_current () then (
+    (* NOTE: We are always using offline search, since we are being
+         cache-first now. This means any discrepancies between the two searches
+         are more likely to be user visible than before. *)
+    update_app_state data ;
+    match Lwd.peek State.state.opened with
+    | Some webid ->
+        (* Keep the entry open unless we don't have it's data *)
+        if not (Hashtbl.mem State.state.entries webid) then
+          Actions.close_entry ()
+    | None ->
+        () ) ;
   Fut.ok ()
 
-let do_search () =
+(* Counts searches, so that only the latest one's response is shown. *)
+let search_count = ref 0
+
+let do_search ~is_current =
   let base = "/elfeed/search?q=" |> Jstr.of_string in
   let q = Lwd.peek State.state.search_query |> Jstr.of_string in
   match q |> Uri.encode_component with
@@ -202,7 +208,7 @@ let do_search () =
       let status = Fetch.Response.status response in
       match status with
       | 200 ->
-          display_results response
+          display_results ~is_current response
       | 401 ->
           Fut.error
             (Jv.Error.v (Jstr.v "Unauthorized: The server requires a login"))
@@ -215,8 +221,13 @@ let do_search () =
       )
 
 let search () =
-  Fut.await (do_search ()) (fun r ->
+  incr search_count ;
+  let count = !search_count in
+  let is_current () = count = !search_count in
+  Fut.await (do_search ~is_current) (fun r ->
       match r with
+      | _ when not (is_current ()) ->
+          ()
       | Error e ->
           e |> Jv.Error.message |> Jstr.to_string
           |> Printf.sprintf "Search failed: %s"
