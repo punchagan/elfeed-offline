@@ -9,16 +9,20 @@ let set_state_from_location_hash () =
       ()
   | Some v ->
       Util.set_if_changed State.state.search_query (Jstr.to_string v) ) ;
-  ( match Uri.Params.find (Jstr.v "webid") params with
-  | None ->
-      Lwd.set State.state.opened None
-  | Some v ->
-      Lwd.set State.state.opened (Some (Jstr.to_string v)) ) ;
-  match Uri.Params.find (Jstr.v "reading") params with
-  | None ->
-      Lwd.set State.state.reading false
-  | Some v ->
-      Lwd.set State.state.reading (not (Jstr.equal (Jstr.v "0") v))
+  (* Only set values that changed: every set re-renders the navbar and re-runs
+     the focus effect, and this runs on every hashchange. *)
+  let opened =
+    Uri.Params.find (Jstr.v "webid") params |> Option.map Jstr.to_string
+  in
+  Util.set_if_changed State.state.opened opened ;
+  let reading =
+    match Uri.Params.find (Jstr.v "reading") params with
+    | None ->
+        false
+    | Some v ->
+        not (Jstr.equal (Jstr.v "0") v)
+  in
+  Util.set_if_changed State.state.reading reading
 
 let set_location_hash ~reading ~query opened =
   let location = G.window |> Window.location in
