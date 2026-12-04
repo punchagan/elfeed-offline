@@ -22,14 +22,14 @@
  (description
   "JS of OCaml based offline PWA, caches entries and syncs tags.")
  (depends
-  ocaml
+  (ocaml
+   (>= 5.5))
   cohttp
   cohttp-lwt-unix
   lwt
   brr
   (alcotest :with-test)
   ptime
-  astring
   lwd
   brr-lwd
   ;; to generate sample data

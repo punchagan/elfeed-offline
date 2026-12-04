@@ -32,4 +32,4 @@
   tts
   player
   media_session)
- (libraries brr astring str ptime ptime.clock uri elfeed_shared lwd brr-lwd))
+ (libraries brr str ptime ptime.clock uri elfeed_shared lwd brr-lwd))

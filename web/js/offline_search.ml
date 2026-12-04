@@ -74,7 +74,7 @@ module Parse = struct
           None
 
   let parse_date_to_s ?(now : float option) (date_str : string) =
-    match Astring.String.cut ~sep:"--" date_str with
+    match String.split_first ~sep:"--" date_str with
     | Some (start_str, end_str) -> (
         let after_ms = parse_single_date_to_s ?now start_str in
         let before_ms = parse_single_date_to_s ?now end_str in
