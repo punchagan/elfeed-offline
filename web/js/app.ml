@@ -205,11 +205,9 @@ let do_search () =
           display_results response
       | 401 ->
           Fut.error
-            (Jv.Error.v
-               (Jstr.v
-                  "Unauthorized: Login using your Elfeed offline credentials" ) )
+            (Jv.Error.v (Jstr.v "Unauthorized: The server requires a login"))
       | 500 | 403 (* Emacs elfeed server stopped, but httpd running *) ->
-          Fut.error (Jv.Error.v (Jstr.v "Is the Emacs elfeed server running?"))
+          Fut.error (Jv.Error.v (Jstr.v "Is the Elfeed web server running?"))
       | _ ->
           Fut.error
             (Jv.Error.v
