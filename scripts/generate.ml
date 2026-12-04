@@ -145,7 +145,6 @@ let () =
       in
       Lwt.return sorted_entries )
   in
-  (* TODO: Add indicator about page being static *)
   (* Write JSON output *)
   let elfeed_dir = "web/elfeed" in
   if not (Sys.file_exists elfeed_dir && Sys.is_directory elfeed_dir) then
