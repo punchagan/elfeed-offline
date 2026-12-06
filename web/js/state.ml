@@ -16,13 +16,12 @@ type entry =
 
 type entry_map = (string, entry) Hashtbl.t
 
-type tag_map = (string, string list) Hashtbl.t
-
 type model =
   { mutable entries: entry_map
   ; mutable results: string list
-  ; mutable tags_added: tag_map
-  ; mutable tags_removed: tag_map
+  ; mutable pending_tags: Elfeed_shared.Tag_sync.t
+        (** A copy of the service worker's pending tag changes, with the
+            changes made here that it hasn't confirmed yet *)
   ; opened: string option Lwd.var
   ; selected_index: int option Lwd.var
         (** The cursor in [results]: see {!Selection} *)
@@ -36,8 +35,7 @@ let state =
   ; opened= Lwd.var None
   ; selected_index= Lwd.var None
   ; search_query= Lwd.var Elfeed_shared.Defaults.search_query
-  ; tags_added= Hashtbl.create 10
-  ; tags_removed= Hashtbl.create 10
+  ; pending_tags= Elfeed_shared.Tag_sync.empty
   ; reading= Lwd.var false
   ; visible_entries= Lwd.var [] }
 
@@ -46,60 +44,3 @@ let state =
 let update_entries = Lwd.var 0
 
 let bump_update_entries () = Lwd.update (fun n -> n + 1) update_entries
-
-(* State update helpers *)
-let add_tags webid tags =
-  (* Add tags to tags_added if not present *)
-  let existing =
-    match Hashtbl.find_opt state.tags_added webid with
-    | Some ts ->
-        ts
-    | None ->
-        []
-  in
-  let new_tags =
-    List.fold_left
-      (fun acc t -> if List.mem t acc then acc else t :: acc)
-      existing tags
-  in
-  Hashtbl.replace state.tags_added webid new_tags ;
-  (* Also remove from tags_removed if present *)
-  let removed =
-    match Hashtbl.find_opt state.tags_removed webid with
-    | Some ts ->
-        ts
-    | None ->
-        []
-  in
-  let updated_removed = List.filter (fun t -> not (List.mem t tags)) removed in
-  if updated_removed = [] then Hashtbl.remove state.tags_removed webid
-  else Hashtbl.replace state.tags_removed webid updated_removed ;
-  bump_update_entries ()
-
-let remove_tags webid tags =
-  (* Add tags to tags_removed if not present *)
-  let existing =
-    match Hashtbl.find_opt state.tags_removed webid with
-    | Some ts ->
-        ts
-    | None ->
-        []
-  in
-  let new_tags =
-    List.fold_left
-      (fun acc t -> if List.mem t acc then acc else t :: acc)
-      existing tags
-  in
-  Hashtbl.replace state.tags_removed webid new_tags ;
-  (* Also remove from tags_added if present *)
-  let added =
-    match Hashtbl.find_opt state.tags_added webid with
-    | Some ts ->
-        ts
-    | None ->
-        []
-  in
-  let updated_added = List.filter (fun t -> not (List.mem t tags)) added in
-  if updated_added = [] then Hashtbl.remove state.tags_added webid
-  else Hashtbl.replace state.tags_added webid updated_added ;
-  bump_update_entries ()

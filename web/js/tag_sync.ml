@@ -73,3 +73,25 @@ let ack (sent : request list) (t : t) : t =
             acc )
         acc webids )
     t sent
+
+type entry = {webid: string; tag: string; op: op}
+
+let to_list t =
+  KeyMap.bindings t |> List.map (fun ({Key.webid; tag}, op) -> {webid; tag; op})
+
+let of_list entries =
+  List.fold_left
+    (fun t {webid; tag; op} -> KeyMap.add {Key.webid; tag} op t)
+    empty entries
+
+let apply_landed ~webid tags (landed : request list) =
+  List.fold_left
+    (fun tags {op; tag; webids} ->
+      if not (List.mem webid webids) then tags
+      else
+        match op with
+        | Add ->
+            if List.mem tag tags then tags else tags @ [tag]
+        | Remove ->
+            List.filter (( <> ) tag) tags )
+    tags landed

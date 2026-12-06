@@ -5,6 +5,7 @@ module Cache_storage = Cache.Storage
 module Workers = Brr_webworkers
 module Sw = Workers.Service_worker
 module Msg = Elfeed_shared.Elfeed_message
+module Tag_sync = Elfeed_shared.Tag_sync
 
 (** Configuration for caches and resources to cache  *)
 module Config = struct
@@ -14,7 +15,7 @@ module Config = struct
 
   let c_tts = "tts-v1" |> Jstr.v
 
-  let c_tags = "tags-v1" |> Jstr.v
+  let c_tags = "tags-v2" |> Jstr.v
 
   let caches = [c_shell; c_content; c_tags; c_tts]
 
@@ -355,15 +356,83 @@ module Prefetch = struct
 end
 
 module Tags = struct
-  let pending_request = Jstr.v "pending-updates" |> Fetch.Request.v
+  (** The service worker owns the pending tag changes: it keeps them in
+      memory, persists them in the tags cache, and sends a copy to the pages
+      whenever they change. *)
 
-  let mk_tags_request ~(web_ids : string list) ~(tags : string list)
-      ~(action : [`Add | `Remove]) =
-    let action_key = match action with `Add -> "add" | `Remove -> "remove" in
+  let pending_request = Jstr.v "pending-tags" |> Fetch.Request.v
+
+  let json_response jv =
+    let headers =
+      Fetch.Headers.of_assoc [(Jstr.v "content-type", Jstr.v "application/json")]
+    in
+    let init = Fetch.Response.init ~headers ~status:200 () in
+    Fetch.Response.v ~init
+      ~body:(Fetch.Body.of_jstr (Json.encode jv) :> Fetch.Body.init)
+      ()
+
+  let read_json cache request =
+    let open Fut.Result_syntax in
+    let* response = Cache.match' cache request in
+    match response with
+    | None ->
+        Fut.ok None
+    | Some response -> (
+        let* body = Fetch.Response.as_body response |> Fetch.Body.text in
+        match Json.decode body with Ok jv -> Fut.ok (Some jv) | Error e -> Fut.error e )
+
+  (* The table, once loaded. All changes go through [update], which applies
+     them to the latest table synchronously, so concurrent updates can't
+     overwrite each other. *)
+  let table : Tag_sync.t option ref = ref None
+
+  let load () =
+    match !table with
+    | Some t ->
+        Fut.ok t
+    | None ->
+        let open Fut.Result_syntax in
+        let storage = Fetch.caches () in
+        let* cache = Cache_storage.open' storage Config.c_tags in
+        let* stored = read_json cache pending_request in
+        let t =
+          match stored with
+          | Some jv ->
+              Msg.pending_of_jv jv
+          | None ->
+              Tag_sync.empty
+        in
+        (* Another load may have finished first, and been updated since *)
+        ( match !table with None -> table := Some t | Some _ -> () ) ;
+        Fut.ok (Option.get !table)
+
+  let save () =
+    let open Fut.Result_syntax in
+    match !table with
+    | None ->
+        Fut.ok ()
+    | Some t ->
+        let storage = Fetch.caches () in
+        let* cache = Cache_storage.open' storage Config.c_tags in
+        Cache.put cache pending_request (json_response (Msg.pending_to_jv t))
+
+  let update f =
+    let open Fut.Result_syntax in
+    let* _ = load () in
+    table := Some (f (Option.get !table)) ;
+    save ()
+
+  let notify ~landed =
+    let open Fut.Result_syntax in
+    let* t = load () in
+    Notify.notify_all (Msg.Pending_tags {pending= Tag_sync.to_list t; landed})
+
+  let mk_tags_request ({op; tag; webids} : Tag_sync.request) =
+    let action_key = match op with Add -> "add" | Remove -> "remove" in
     let body_json =
       Jv.obj
-        [| ("entries", Jv.of_jstr_list (List.map Jstr.v web_ids))
-         ; (action_key, Jv.of_jstr_list (List.map Jstr.v tags)) |]
+        [| ("entries", Jv.of_jstr_list (List.map Jstr.v webids))
+         ; (action_key, Jv.of_jstr_list [Jstr.v tag]) |]
       |> Json.encode
     in
     let headers =
@@ -377,208 +446,74 @@ module Tags = struct
     in
     Fetch.Request.v ~init (Jstr.v "/elfeed/tags")
 
-  let get_updates () =
-    let open Fut.Result_syntax in
-    let storage = Fetch.caches () in
-    let* cache = Cache_storage.open' storage Config.c_tags in
-    let* updates = Cache.match' cache pending_request in
-    match updates with
-    | None ->
-        Console.log [Jv.of_string "No pending tag updates in cache."] ;
-        Fut.ok []
-    | Some response -> (
-        let* body = Fetch.Response.as_body response |> Fetch.Body.text in
-        match Json.decode body with
-        | Ok jv ->
-            let updates_jv = Jv.to_jv_list jv in
-            let updates = List.map Msg.tag_update_of_jv updates_jv in
-            Fut.ok updates
+  (* Send [requests] one after the other. A 200 acks the request; a 404 for
+     several webids means at least one is unknown and nothing was applied, so
+     the request is retried one webid at a time; a 404 for a single webid
+     drops its changes. Stops at a network error or any other status: what
+     wasn't acked stays pending. Returns the requests that landed. *)
+  let rec send_all ~landed requests =
+    match requests with
+    | [] ->
+        Fut.return landed
+    | (r : Tag_sync.request) :: rest ->
+        Fut.bind (Fetch.request (mk_tags_request r)) (function
+          | Error e ->
+              Console.log [Jv.of_string "Tag sync: network error"; e] ;
+              Fut.return landed
+          | Ok response -> (
+            match Fetch.Response.status response with
+            | 200 ->
+                table := Option.map (Tag_sync.ack [r]) !table ;
+                send_all ~landed:(r :: landed) rest
+            | 404 when List.length r.webids > 1 ->
+                let singles = List.map (fun w -> {r with webids= [w]}) r.webids in
+                send_all ~landed (singles @ rest)
+            | 404 ->
+                Console.log
+                  [Jv.of_string ("Tag sync: unknown entry, dropping: " ^ List.hd r.webids)] ;
+                table := Option.map (Tag_sync.drop ~webid:(List.hd r.webids)) !table ;
+                send_all ~landed rest
+            | status ->
+                Console.log [Jv.of_string (Printf.sprintf "Tag sync: status %d" status)] ;
+                Fut.return landed ) )
+
+  (* Only one sync at a time *)
+  let syncing = ref false
+
+  let sync () =
+    if !syncing then ()
+    else (
+      syncing := true ;
+      Fut.await (load ()) (function
         | Error e ->
-            Console.log
-              [Jv.of_string "Failed to parse pending tag updates from cache."; e] ;
-            Fut.error e )
+            syncing := false ;
+            Console.log [Jv.of_string "Tag sync: failed to load pending changes"; e]
+        | Ok t -> (
+          match Tag_sync.pending t with
+          | [] ->
+              syncing := false
+          | requests ->
+              Fut.await (send_all ~landed:[] requests) (fun landed ->
+                  syncing := false ;
+                  let _ =
+                    let open Fut.Result_syntax in
+                    let* () = save () in
+                    notify ~landed:(List.rev landed)
+                  in
+                  () ) ) ) )
 
-  let set_updates updates =
-    let body =
-      Jv.of_jv_list (List.map Msg.tag_update_to_jv updates) |> Json.encode
+  let record_changes (changes : Msg.tag_change list) =
+    let apply t ({webid; tag; op; tags_snapshot} : Msg.tag_change) =
+      Tag_sync.change ~tags_snapshot ~webid ~tag op t
     in
-    let headers =
-      Fetch.Headers.of_assoc [(Jstr.v "content-type", Jstr.v "application/json")]
-    in
-    let init = Fetch.Response.init ~headers ~status:200 () in
-    let response =
-      Fetch.Response.v ~init
-        ~body:(Fetch.Body.of_jstr body :> Fetch.Body.init)
-        ()
-    in
-    let open Fut.Result_syntax in
-    let storage = Fetch.caches () in
-    let* cache = Cache_storage.open' storage Config.c_tags in
-    let* () = Cache.put cache pending_request response in
-    Fut.ok ()
-
-  let notify_pending_updates () =
-    let open Fut.Result_syntax in
-    let _ =
-      let* updates = get_updates () in
-      Notify.notify_all (Msg.Offline_tags updates)
-    in
-    ()
-
-  let sync_update ({webid; tags; action} : Msg.tag_update) =
-    let request = mk_tags_request ~web_ids:[webid] ~tags ~action in
-    Fetch.request request
-
-  (* NOTE: We replay the updates instead of combining add and remove requests
-     since there could be cases in which a webid disappears on the server (if
-     the entry is deleted?) and the server then responds with a 404. Instead of
-     complex logic to discover the failing webid, we choose to simply replay
-     the changes here. *)
-  let sync_updates_replay () =
-    let open Fut.Result_syntax in
-    let q = Queue.create () in
-    let rec worker () =
-      if Queue.is_empty q then notify_pending_updates ()
-      else
-        let update = Queue.pop q in
-        Fut.await (sync_update update) (function
-          | Error e ->
-              (* Server offline; Nothing to do *)
-              let msg =
-                "Tag update: failed due to network error for " ^ update.webid
-              in
-              Console.log [Jv.of_string msg; e] ;
-              ()
-          | Ok r ->
-              let status = Fetch.Response.status r in
-              let _ =
-                let* updates = get_updates () in
-                let msg =
-                  if status = 200 then
-                    Printf.sprintf "Tag update: succeeded for %s" update.webid
-                  else if status = 404 then
-                    (* webid not present on server; ignore *)
-                    Printf.sprintf
-                      "Tag update: webid not found on server for %s"
-                      update.webid
-                  else
-                    Printf.sprintf "Tag update: failed for %s with status %d"
-                      update.webid status
-                in
-                Console.log [Jv.of_string msg] ;
-                Fut.await
-                  ( match status with
-                  | 200 | 404 ->
-                      let remaining_updates =
-                        List.filter (fun u -> u <> update) updates
-                      in
-                      set_updates remaining_updates
-                  | _ ->
-                      Fut.ok () )
-                  (function Ok _ -> worker () | _ -> ()) ;
-                Fut.ok ()
-              in
-              () )
-    in
-    let _ =
-      let* updates = get_updates () in
-      List.iter (fun h -> Queue.push h q) updates ;
-      (if not (Queue.is_empty q) then worker ()) |> Fut.ok
-    in
-    ()
-
-  let sync_updates_merged () =
-    let open Fut.Result_syntax in
-    let* updates = get_updates () in
-    let add_map = Hashtbl.create 16 in
-    (* tag: [webids] *)
-    let remove_map = Hashtbl.create 16 in
-    (* tag: [webids] *)
-    List.iter
-      (fun (update : Msg.tag_update) ->
-        let target_map =
-          match update.action with `Add -> add_map | `Remove -> remove_map
-        in
-        List.iter
-          (fun tag ->
-            let webids =
-              match Hashtbl.find_opt target_map tag with
-              | Some ws ->
-                  ws
-              | None ->
-                  []
-            in
-            Hashtbl.replace target_map tag (update.webid :: webids) )
-          update.tags )
-      updates ;
-    let q = Queue.create () in
-    Hashtbl.iter
-      (fun tag webids ->
-        if List.length webids > 0 then Queue.push (`Add, tag, webids) q )
-      add_map ;
-    Hashtbl.iter
-      (fun tag webids ->
-        if List.length webids > 0 then Queue.push (`Remove, tag, webids) q )
-      remove_map ;
-    let rec worker () =
-      if Queue.is_empty q then
-        Fut.await (set_updates []) (fun _ -> notify_pending_updates ())
-      else
-        let ((action, tag, webids) as update) = Queue.pop q in
-        let request = mk_tags_request ~web_ids:webids ~tags:[tag] ~action in
-        Fut.await (Fetch.request request) (function
-          | Error e ->
-              (* Server offline; Nothing to do *)
-              let msg =
-                Printf.sprintf
-                  "Tag update: failed due to network error for tag '%s'" tag
-              in
-              Console.log [Jv.of_string msg; e] ;
-              ()
-          | Ok r ->
-              let status = Fetch.Response.status r in
-              let _ =
-                let* updates = get_updates () in
-                let msg =
-                  if status = 200 then
-                    Printf.sprintf "Tag update: succeeded for tag %s" tag
-                  else if status = 404 then
-                    (* one of the webid not present on server *)
-                    Printf.sprintf
-                      "Tag update: a webid not found on server for tag %s; \
-                       trying replay"
-                      tag
-                  else
-                    Printf.sprintf
-                      "Tag update: failed for tag %s with status %d" tag status
-                in
-                Console.log [Jv.of_string msg] ;
-                match status with
-                | 200 ->
-                    (* Continue with next tag's updates *)
-                    Fut.ok (worker ())
-                | 404 ->
-                    (* FIXME: Make this more fine grained, instead of just
-                       replaying whatever was updated as pending before we
-                       started trying? *)
-                    (* Try the individual update replay approach  *)
-                    Fut.ok (sync_updates_replay ())
-                | _ ->
-                    (* Stop when other issues occur *)
-                    Fut.ok ()
-              in
-              () )
-    in
-    if not (Queue.is_empty q) then worker () |> Fut.ok else Fut.ok ()
-
-  let persist_tag_updates_and_sync updates =
-    Fut.await (set_updates updates) (function
-      | Ok _ ->
-          Console.log [Jv.of_string "Tag updates persisted for later sync."] ;
-          sync_updates_merged () |> ignore
-      | Error e ->
-          Console.log
-            [Jv.of_string "Failed to persist tag updates for later sync."; e] )
+    Fut.await
+      (update (fun t -> List.fold_left apply t changes))
+      (function
+        | Ok () ->
+            notify ~landed:[] |> ignore ;
+            sync ()
+        | Error e ->
+            Console.log [Jv.of_string "Failed to record tag changes."; e] )
 end
 
 let on_install e =
@@ -651,7 +586,7 @@ let on_fetch e =
             Config.c_content
         in
         Fetch.Ev.respond_with e response ;
-        Tags.sync_updates_merged () |> ignore
+        Tags.sync ()
     | _ ->
         Console.log [Jv.of_string "SW fetch"; Jv.of_jstr path] ;
         () ) ;
@@ -678,19 +613,19 @@ let on_message e =
               Notify.notify_all (Cache_cleared true) |> ignore
           | Error e ->
               Notify.notify_all (Cache_cleared false) |> ignore )
-    | Tag_update updates ->
-        Tags.persist_tag_updates_and_sync updates |> ignore
+    | Tag_changes changes ->
+        Tags.record_changes changes
     | Offline_tags_request ->
-        Tags.notify_pending_updates ()
+        Tags.notify ~landed:[] |> ignore
     | Synchronize_tags ->
-        Tags.sync_updates_merged () |> ignore
+        Tags.sync ()
     | Search_update _
     | Prefetch_started _
     | Prefetch_done _
     | Prefetch_progress _
     | Prefetch_error _
     | Cache_cleared _
-    | Offline_tags _
+    | Pending_tags _
     | Set_last_update _ ->
         Console.warn [Jv.of_string "Received unexpected message type"] ;
         ()

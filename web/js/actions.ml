@@ -4,46 +4,38 @@ open Util
 module Clipboard = Brr_io.Clipboard
 
 module Tags = struct
-  let post_tags_update () =
-    let module Msg = Elfeed_shared.Elfeed_message in
-    let tags_added =
-      Hashtbl.fold
-        (fun webid tags acc -> {Msg.webid; tags; action= `Add} :: acc)
-        state.tags_added []
+  module Msg = Elfeed_shared.Elfeed_message
+  module Tag_sync = Elfeed_shared.Tag_sync
+
+  (** Record tag changes: apply them here first, so they show at once, then
+      send them to the service worker, which owns the pending changes and
+      syncs them. Entries that aren't loaded are skipped. *)
+  let change (changes : (string * string * Tag_sync.op) list) =
+    let changes =
+      List.filter_map
+        (fun (webid, tag, op) ->
+          Hashtbl.find_opt state.entries webid
+          |> Option.map (fun (e : entry) ->
+              {Msg.webid; tag; op; tags_snapshot= e.tags_snapshot} ) )
+        changes
     in
-    let tags_removed =
-      Hashtbl.fold
-        (fun webid tags acc -> {Msg.webid; tags; action= `Remove} :: acc)
-        state.tags_removed []
-    in
-    let updates = tags_added @ tags_removed in
-    if List.length updates = 0 then ()
-    else
-      let module Sw = Brr_webworkers.Service_worker in
-      let container = Sw.Container.of_navigator G.navigator in
-      match Sw.Container.controller container with
-      | Some w ->
-          let worker = Sw.as_worker w in
-          let msg = Msg.Tag_update updates |> Msg.to_jv in
-          Brr_webworkers.Worker.post worker msg
-      | None ->
-          set_status "No service worker found."
+    if changes <> [] then (
+      List.iter
+        (fun {Msg.webid; tag; op; tags_snapshot} ->
+          state.pending_tags <-
+            Tag_sync.change ~tags_snapshot ~webid ~tag op state.pending_tags )
+        changes ;
+      State.bump_update_entries () ;
+      if not (Msg.send_message (Tag_changes changes)) then
+        set_status "No service worker found." )
 
-  let mark_entry_as_read web_id =
-    State.remove_tags web_id ["unread"] ;
-    post_tags_update ()
+  let mark_entry_as_read webid = change [(webid, "unread", Remove)]
 
-  let mark_entry_as_unread web_id =
-    State.add_tags web_id ["unread"] ;
-    post_tags_update ()
+  let mark_entry_as_unread webid = change [(webid, "unread", Add)]
 
-  let star_entry web_id =
-    State.add_tags web_id ["starred"] ;
-    post_tags_update ()
+  let star_entry webid = change [(webid, "starred", Add)]
 
-  let unstar_entry web_id =
-    State.remove_tags web_id ["starred"] ;
-    post_tags_update ()
+  let unstar_entry webid = change [(webid, "starred", Remove)]
 end
 
 let status_msg = Lwd.var ""

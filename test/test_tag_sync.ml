@@ -249,6 +249,27 @@ let always_shows_wanted =
       in
       go 1 init init.emacs cmds )
 
+(* The table survives being stored and sent *)
+let round_trip =
+  Test.make ~name:"of_list (to_list t) is t" ~count:1000
+    ~print:(Print.list cmd_show) (Gen.list cmd_gen) (fun cmds ->
+      let t = (run cmds).pending in
+      Tag_sync.to_list (Tag_sync.of_list (Tag_sync.to_list t))
+      = Tag_sync.to_list t )
+
+(* The app moves its snapshot the way Emacs applies a request *)
+let apply_landed_like_emacs =
+  Test.make ~name:"apply_landed applies requests like Emacs" ~count:1000
+    ~print:(Print.list cmd_show) (Gen.list cmd_gen) (fun cmds ->
+      let world = run cmds in
+      let requests = Tag_sync.pending world.pending in
+      let by_app =
+        List.map
+          (fun (webid, tags) -> (webid, Tag_sync.apply_landed ~webid tags requests))
+          world.emacs
+      in
+      normalize by_app = normalize (apply world.emacs requests) )
+
 let tests =
   List.map QCheck_alcotest.to_alcotest
-    [eventually_consistent; always_shows_wanted]
+    [eventually_consistent; always_shows_wanted; round_trip; apply_landed_like_emacs]

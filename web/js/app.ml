@@ -14,18 +14,12 @@ let entries_doc =
   Lwd.map2 (Lwd.get State.update_entries) (Lwd.get State.state.opened)
     ~f:(fun _ _ -> ())
 
+(* Recompute the shown tags of every loaded entry from its snapshot and the
+   pending changes *)
 let apply_tag_updates () =
-  let webids_to_update =
-    (State.state.tags_removed |> Hashtbl.to_seq_keys |> List.of_seq)
-    @ (State.state.tags_added |> Hashtbl.to_seq_keys |> List.of_seq)
-    @ State.state.results
-  in
-  (* Update entry state *)
-  webids_to_update
-  |> List.filter_map (fun webid -> Hashtbl.find_opt State.state.entries webid)
-  |> List.map (Entry.update_entry_tags ~state:State.state)
-  |> List.iter (fun (e : State.entry) ->
-      Hashtbl.replace State.state.entries e.webid e )
+  Hashtbl.filter_map_inplace
+    (fun _ e -> Some (Entry.update_entry_tags ~state:State.state e))
+    State.state.entries
 
 let refilter_entries () =
   (* Re-filter results based on updated tags and current query *)
@@ -294,17 +288,19 @@ let on_message e =
   | Cache_cleared status ->
       if status then set_status "Offline cache cleared."
       else set_status "Failed to clear offline cache."
-  | Offline_tags updates ->
-      List.iter
-        (fun {Msg.webid; tags; action} ->
-          match action with
-          | `Add ->
-              State.add_tags webid tags
-          | `Remove ->
-              State.remove_tags webid tags )
-        updates ;
+  | Pending_tags {pending; landed} ->
+      State.state.pending_tags <- Elfeed_shared.Tag_sync.of_list pending ;
+      (* What Emacs confirmed is part of the snapshot now *)
+      Hashtbl.filter_map_inplace
+        (fun webid (e : State.entry) ->
+          Some
+            { e with
+              tags_snapshot=
+                Elfeed_shared.Tag_sync.apply_landed ~webid e.tags_snapshot landed
+            } )
+        State.state.entries ;
       State.bump_update_entries () ;
-      let n = List.length updates in
+      let n = List.length pending in
       let msg =
         if n > 0 then Printf.sprintf "%d updates pending until online." n
         else "All tag updates synchronized with server."
@@ -324,7 +320,7 @@ let on_message e =
           () )
   | Prefetch_request _
   | Delete_cache
-  | Tag_update _
+  | Tag_changes _
   | Offline_tags_request
   | Synchronize_tags ->
       Console.warn
@@ -332,11 +328,8 @@ let on_message e =
       ()
 
 let mark_all_as_read _ =
-  List.iter
-    (fun webid -> State.remove_tags webid ["unread"])
-    State.state.results ;
-  Actions.Tags.post_tags_update () ;
-  State.bump_update_entries ()
+  Actions.Tags.change
+    (List.map (fun webid -> (webid, "unread", Elfeed_shared.Tag_sync.Remove)) State.state.results)
 
 let confirm_mark_all_as_read evt =
   Ev.prevent_default evt ;

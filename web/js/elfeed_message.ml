@@ -1,7 +1,10 @@
 open Brr
 module Sw = Brr_webworkers.Service_worker
 
-type tag_update = {webid: string; tags: string list; action: [`Add | `Remove]}
+(** A tag change the user made, with the entry's tags from the last search
+    response, which {!Tag_sync.change} needs *)
+type tag_change =
+  {webid: string; tag: string; op: Tag_sync.op; tags_snapshot: string list}
 
 type t =
   (* Messages from SW to app *)
@@ -11,7 +14,9 @@ type t =
   | Prefetch_progress of {done_: int; total: int}
   | Prefetch_error of {msg: string}
   | Cache_cleared of bool
-  | Offline_tags of tag_update list
+  | Pending_tags of {pending: Tag_sync.entry list; landed: Tag_sync.request list}
+      (** The service worker's pending tag changes, and the requests Emacs
+          just confirmed, which the app applies to its snapshot *)
   | Set_last_update of {timestamp: float}
   (* Messages from app to SW *)
   | Prefetch_request of
@@ -22,10 +27,10 @@ type t =
       (** Request the service worker to prefetch entries with given hashes *)
   | Delete_cache
       (** Request the service worker to delete all cached content  *)
-  | Tag_update of tag_update list
-      (** Update tags stored in the service worker *)
+  | Tag_changes of tag_change list
+      (** Record tag changes in the service worker, and sync them *)
   | Offline_tags_request
-      (** Request the service worker for any stored offline tags*)
+      (** Ask the service worker to send its [Pending_tags] *)
   | Synchronize_tags
       (** Request the service worker to attempt syncing tags with server*)
 
@@ -48,10 +53,10 @@ let type_ = function
       "DELETE_CACHE"
   | Cache_cleared _ ->
       "CACHE_CLEARED"
-  | Tag_update _ ->
-      "TAG_UPDATE"
-  | Offline_tags _ ->
-      "OFFLINE_TAGS"
+  | Tag_changes _ ->
+      "TAG_CHANGES"
+  | Pending_tags _ ->
+      "PENDING_TAGS"
   | Offline_tags_request ->
       "OFFLINE_TAGS_REQUEST"
   | Set_last_update _ ->
@@ -59,27 +64,63 @@ let type_ = function
   | Synchronize_tags ->
       "SYNCHRONIZE_TAGS"
 
-let tag_update_to_jv {webid; tags; action} =
-  let u = Jv.obj [||] in
-  Jv.set u "webid" (Jv.of_string webid) ;
-  Jv.set u "tags" (Jv.of_jstr_list (List.map Jstr.of_string tags)) ;
-  let action_str = match action with `Add -> "ADD" | `Remove -> "REMOVE" in
-  Jv.set u "action" (Jv.of_string action_str) ;
-  u
+let op_to_jv (op : Tag_sync.op) =
+  Jv.of_string (match op with Add -> "ADD" | Remove -> "REMOVE")
 
-let tag_update_of_jv u =
-  let webid = Jv.get u "webid" |> Jv.to_string in
-  let tags = Jv.get u "tags" |> Jv.to_jstr_list |> List.map Jstr.to_string in
-  let action =
-    match Jv.get u "action" |> Jv.to_string with
-    | "ADD" ->
-        `Add
-    | "REMOVE" ->
-        `Remove
-    | x ->
-        raise (Parse_error ("Unknown tag update action: " ^ x))
-  in
-  {webid; tags; action}
+let op_of_jv jv : Tag_sync.op =
+  match Jv.to_string jv with
+  | "ADD" ->
+      Add
+  | "REMOVE" ->
+      Remove
+  | x ->
+      raise (Parse_error ("Unknown tag op: " ^ x))
+
+let strings_to_jv l = Jv.of_jstr_list (List.map Jstr.of_string l)
+
+let strings_of_jv jv = Jv.to_jstr_list jv |> List.map Jstr.to_string
+
+let tag_change_to_jv {webid; tag; op; tags_snapshot} =
+  Jv.obj
+    [| ("webid", Jv.of_string webid)
+     ; ("tag", Jv.of_string tag)
+     ; ("op", op_to_jv op)
+     ; ("tags_snapshot", strings_to_jv tags_snapshot) |]
+
+let tag_change_of_jv jv =
+  { webid= Jv.get jv "webid" |> Jv.to_string
+  ; tag= Jv.get jv "tag" |> Jv.to_string
+  ; op= Jv.get jv "op" |> op_of_jv
+  ; tags_snapshot= Jv.get jv "tags_snapshot" |> strings_of_jv }
+
+let pending_entry_to_jv ({webid; tag; op} : Tag_sync.entry) =
+  Jv.obj
+    [| ("webid", Jv.of_string webid)
+     ; ("tag", Jv.of_string tag)
+     ; ("op", op_to_jv op) |]
+
+let pending_entry_of_jv jv : Tag_sync.entry =
+  { webid= Jv.get jv "webid" |> Jv.to_string
+  ; tag= Jv.get jv "tag" |> Jv.to_string
+  ; op= Jv.get jv "op" |> op_of_jv }
+
+let request_to_jv ({op; tag; webids} : Tag_sync.request) =
+  Jv.obj
+    [| ("op", op_to_jv op)
+     ; ("tag", Jv.of_string tag)
+     ; ("webids", strings_to_jv webids) |]
+
+let request_of_jv jv : Tag_sync.request =
+  { op= Jv.get jv "op" |> op_of_jv
+  ; tag= Jv.get jv "tag" |> Jv.to_string
+  ; webids= Jv.get jv "webids" |> strings_of_jv }
+
+(** The table, as the service worker stores it *)
+let pending_to_jv t =
+  Tag_sync.to_list t |> List.map pending_entry_to_jv |> Jv.of_jv_list
+
+let pending_of_jv jv =
+  Jv.to_jv_list jv |> List.map pending_entry_of_jv |> Tag_sync.of_list
 
 let to_jv m =
   let o = Jv.obj [||] in
@@ -112,13 +153,12 @@ let to_jv m =
   | Cache_cleared status ->
       Jv.set o "status" (Jv.of_bool status) ;
       o
-  | Tag_update updates ->
-      let jv_updates = updates |> List.map tag_update_to_jv in
-      Jv.set o "updates" (Jv.of_jv_list jv_updates) ;
+  | Tag_changes changes ->
+      Jv.set o "changes" (Jv.of_jv_list (List.map tag_change_to_jv changes)) ;
       o
-  | Offline_tags updates ->
-      let jv_updates = updates |> List.map tag_update_to_jv in
-      Jv.set o "updates" (Jv.of_jv_list jv_updates) ;
+  | Pending_tags {pending; landed} ->
+      Jv.set o "pending" (Jv.of_jv_list (List.map pending_entry_to_jv pending)) ;
+      Jv.set o "landed" (Jv.of_jv_list (List.map request_to_jv landed)) ;
       o
   | Offline_tags_request ->
       o
@@ -152,14 +192,14 @@ let of_jv (v : Jv.t) : t =
       Delete_cache
   | "CACHE_CLEARED" ->
       Cache_cleared (Jv.get v "status" |> Jv.to_bool)
-  | "TAG_UPDATE" ->
-      let updates_jv = Jv.get v "updates" |> Jv.to_jv_list in
-      let updates = updates_jv |> List.map tag_update_of_jv in
-      Tag_update updates
-  | "OFFLINE_TAGS" ->
-      let updates_jv = Jv.get v "updates" |> Jv.to_jv_list in
-      let updates = updates_jv |> List.map tag_update_of_jv in
-      Offline_tags updates
+  | "TAG_CHANGES" ->
+      Tag_changes
+        (Jv.get v "changes" |> Jv.to_jv_list |> List.map tag_change_of_jv)
+  | "PENDING_TAGS" ->
+      Pending_tags
+        { pending=
+            Jv.get v "pending" |> Jv.to_jv_list |> List.map pending_entry_of_jv
+        ; landed= Jv.get v "landed" |> Jv.to_jv_list |> List.map request_of_jv }
   | "OFFLINE_TAGS_REQUEST" ->
       Offline_tags_request
   | "SET_LAST_UPDATE" ->

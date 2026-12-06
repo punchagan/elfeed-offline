@@ -45,3 +45,20 @@ val ack : request list -> t -> t
 (** [ack sent t] is [t] after Emacs confirmed [sent]: the changes that
     landed are dropped, and changes the user made since [sent] was taken
     from {!pending} are kept. *)
+
+(** {1 Storing and sending the table} *)
+
+(** One pending change, as stored or sent between the app and the service
+    worker. *)
+type entry = {webid: string; tag: string; op: op}
+
+val to_list : t -> entry list
+
+(** [of_list entries] is the table with [entries]; a later entry for the same
+    (webid, tag) replaces an earlier one. [of_list (to_list t)] is [t]. *)
+val of_list : entry list -> t
+
+(** [apply_landed ~webid tags landed] is the snapshot [tags] of [webid] with
+    the requests that Emacs confirmed applied, as Emacs applied them. Use it
+    to move the snapshot along with {!ack}. *)
+val apply_landed : webid:string -> string list -> request list -> string list
