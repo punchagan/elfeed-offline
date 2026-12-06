@@ -29,6 +29,8 @@
   lwt
   brr
   (alcotest :with-test)
+  (qcheck-core :with-test)
+  (qcheck-alcotest :with-test)
   ptime
   lwd
   brr-lwd

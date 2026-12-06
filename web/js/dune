@@ -8,7 +8,7 @@
 
 (library
  (name elfeed_shared)
- (modules elfeed_message defaults)
+ (modules elfeed_message defaults tag_sync)
  (libraries brr))
 
 ; Library for the web app to allow testing
