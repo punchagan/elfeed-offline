@@ -11,6 +11,7 @@ type cmd =
   | Sync_fail
   | Sync_lost
   | Reload
+  | Emacs_delete of string
 
 let webids = ["u"; "s"]
 
@@ -27,7 +28,8 @@ let cmd_gen =
     ; (1, Gen.pure Sync_ok)
     ; (1, Gen.pure Sync_fail)
     ; (1, Gen.pure Sync_lost)
-    ; (1, Gen.pure Reload) ]
+    ; (1, Gen.pure Reload)
+    ; (1, Gen.map (fun k -> Emacs_delete k) webid_gen) ]
 
 let cmd_show = function
   | Toggle (w, t) ->
@@ -42,6 +44,8 @@ let cmd_show = function
       "Sync_lost"
   | Reload ->
       "Reload"
+  | Emacs_delete w ->
+      Printf.sprintf "Emacs_delete %S" w
 
 type tag_map = (string * string list) list
 
@@ -76,15 +80,42 @@ let apply (tags : tag_map) (requests : Tag_sync.request list) : tag_map =
         acc webids )
     tags requests
 
+(* What a sync's replies tell the app, as elfeed-web answers: a request
+   whose webids all exist is applied (200); a request with an unknown webid
+   changes nothing (404), so the app retries it one webid at a time. Returns
+   the requests that landed, and the webids Emacs doesn't know. *)
+let sync_replies (emacs : tag_map) (sent : Tag_sync.request list) :
+    Tag_sync.request list * string list =
+  let known w = List.mem_assoc w emacs in
+  let ok, rejected =
+    List.partition (fun (r : Tag_sync.request) -> List.for_all known r.webids) sent
+  in
+  let singles =
+    List.concat_map
+      (fun (r : Tag_sync.request) ->
+        List.map (fun w -> {r with webids= [w]}) r.webids )
+      rejected
+  in
+  let ok_singles, missing =
+    List.partition (fun (r : Tag_sync.request) -> known (List.hd r.webids)) singles
+  in
+  (ok @ ok_singles, List.concat_map (fun (r : Tag_sync.request) -> r.webids) missing)
+
 let step (world : world) (cmd : cmd) : world =
   match cmd with
-  | Toggle (webid, tag) ->
-      (* The user flips [tag] on [webid], based on what the app shows *)
-      let tags_snapshot = List.assoc webid world.snapshot in
-      let shown = Tag_sync.shown ~webid ~tags_snapshot world.pending in
-      let op : Tag_sync.op = if List.mem tag shown then Remove else Add in
-      { world with
-        pending= Tag_sync.change ~tags_snapshot ~webid ~tag op world.pending }
+  | Toggle (webid, tag) -> (
+      (* The user flips [tag] on [webid], based on what the app shows. An
+         entry that's no longer in the snapshot isn't on screen, so it can't
+         be toggled. *)
+      match List.assoc_opt webid world.snapshot with
+      | None ->
+          world
+      | Some tags_snapshot ->
+          let shown = Tag_sync.shown ~webid ~tags_snapshot world.pending in
+          let op : Tag_sync.op = if List.mem tag shown then Remove else Add in
+          { world with
+            pending= Tag_sync.change ~tags_snapshot ~webid ~tag op world.pending
+          } )
   | Sync_start -> (
     (* Send everything pending, unless a sync is already running *)
     match world.in_flight with
@@ -93,17 +124,24 @@ let step (world : world) (cmd : cmd) : world =
     | None ->
         {world with in_flight= Some (Tag_sync.pending world.pending)} )
   | Sync_ok -> (
-    (* Emacs applied the request, and the app got the OK *)
+    (* Emacs answered every request, and the app got the replies. A request
+       with a webid Emacs doesn't know gets a 404 and changes nothing; the
+       app then retries it one webid at a time, and drops the changes for
+       the webids that 404 again. *)
     match world.in_flight with
     | None ->
         world
     | Some sent ->
-        { emacs=
-            apply world.emacs sent
-            (* The app folds what landed into its snapshot, so the pending
+        let landed, missing = sync_replies world.emacs sent in
+        { emacs= apply world.emacs landed
+          (* The app folds what landed into its snapshot, so the pending
              table and the snapshot move together *)
-        ; snapshot= apply world.snapshot sent
-        ; pending= Tag_sync.ack sent world.pending
+        ; snapshot= apply world.snapshot landed
+        ; pending=
+            List.fold_left
+              (fun pending webid -> Tag_sync.drop ~webid pending)
+              (Tag_sync.ack landed world.pending)
+              missing
         ; in_flight= None } )
   | Sync_fail ->
       (* The request never reached Emacs: the changes stay pending *)
@@ -115,9 +153,18 @@ let step (world : world) (cmd : cmd) : world =
     | None ->
         world
     | Some sent ->
-        {world with emacs= apply world.emacs sent; in_flight= None} )
+        (* Only requests with no unknown webids change anything *)
+        let all_known (r : Tag_sync.request) =
+          List.for_all (fun w -> List.mem_assoc w world.emacs) r.webids
+        in
+        { world with
+          emacs= apply world.emacs (List.filter all_known sent)
+        ; in_flight= None } )
   | Reload ->
       {world with snapshot= world.emacs}
+  | Emacs_delete webid ->
+      (* Only Emacs changes: the app finds out from a 404 when it syncs *)
+      {world with emacs= List.remove_assoc webid world.emacs}
 
 (* The model: what the user wants. Start from Emacs's initial tags and flip
    the tag for every Toggle, ignoring everything else. It knows nothing
@@ -131,6 +178,8 @@ let model_step (tags : tag_map) (cmd : cmd) : tag_map =
           else if List.mem tag ts then (w, apply_op Remove tag ts)
           else (w, apply_op Add tag ts) )
         tags
+  | Emacs_delete webid ->
+      List.remove_assoc webid tags
   | Sync_start | Sync_ok | Sync_fail | Sync_lost | Reload ->
       tags
 
@@ -150,13 +199,20 @@ let show_tag_map (tags : tag_map) =
   Print.list (Print.pair Print.string (Print.list Print.string)) tags
 
 let eventually_consistent =
-  Test.make ~name:"after a final sync, Emacs has what the user wants"
+  Test.make
+    ~name:"after a final sync, Emacs has what the user wants, and nothing is pending"
     ~count:1000 ~print:(Print.list cmd_show) (Gen.list cmd_gen) (fun cmds ->
-      let emacs = normalize (finish (run cmds)).emacs in
+      let world = finish (run cmds) in
+      let emacs = normalize world.emacs in
       let wanted = normalize (model cmds) in
-      emacs = wanted
+      (* Every change either landed or was dropped for an unknown entry *)
+      let left = Tag_sync.pending world.pending in
+      ( emacs = wanted
       || Test.fail_reportf "Emacs has %s@.but the user wants %s"
            (show_tag_map emacs) (show_tag_map wanted) )
+      && ( left = []
+         || Test.fail_reportf "Still pending after the final sync: %d request(s)"
+              (List.length left) ) )
 
 (* What the app shows for each webid: the snapshot with the pending
    changes applied *)
@@ -177,7 +233,12 @@ let always_shows_wanted =
             true
         | cmd :: rest ->
             let world = step world cmd and wanted = model_step wanted cmd in
-            let shown = normalize (displayed world)
+            (* The app keeps showing a deleted entry until it reloads: it
+               can't know. Compare only the entries the user can still want. *)
+            let shown =
+              displayed world
+              |> List.filter (fun (w, _) -> List.mem_assoc w wanted)
+              |> normalize
             and wanted_n = normalize wanted in
             if shown = wanted_n then go (i + 1) world wanted rest
             else

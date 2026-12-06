@@ -19,24 +19,29 @@ type t
 
 val empty : t
 
+val shown : webid:string -> tags_snapshot:string list -> t -> string list
 (** [shown ~webid ~tags_snapshot t] is the tags the app shows for [webid]:
     [tags_snapshot] with the pending changes applied, without duplicates. *)
-val shown : webid:string -> tags_snapshot:string list -> t -> string list
 
+val change :
+  tags_snapshot:string list -> webid:string -> tag:string -> op -> t -> t
 (** [change ~tags_snapshot ~webid ~tag op t] records that the user added or
     removed [tag] on [webid]. A change that doesn't alter what's shown is
     ignored. *)
-val change :
-  tags_snapshot:string list -> webid:string -> tag:string -> op -> t -> t
+
+val drop : webid:string -> t -> t
+(** [drop ~webid t] is [t] without any pending changes for [webid]. Use it when
+    Emacs doesn't know [webid] (a 404 for a request with only that webid):
+    those changes can never apply. *)
 
 (** One request to Emacs: apply [op] with [tag] to all of [webids]. *)
 type request = {op: op; tag: string; webids: string list}
 
+val pending : t -> request list
 (** [pending t] is everything to send, grouped into one request per tag and
     op. *)
-val pending : t -> request list
 
+val ack : request list -> t -> t
 (** [ack sent t] is [t] after Emacs confirmed [sent]: the changes that
     landed are dropped, and changes the user made since [sent] was taken
     from {!pending} are kept. *)
-val ack : request list -> t -> t

@@ -41,6 +41,8 @@ let change ~tags_snapshot ~webid ~tag op t =
          earlier one *)
       KeyMap.add {Key.webid; tag} op t
 
+let drop ~webid t = KeyMap.filter (fun {Key.webid= w; _} _ -> w <> webid) t
+
 type request = {op: op; tag: string; webids: string list}
 
 let pending t =
