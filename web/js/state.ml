@@ -6,7 +6,10 @@ type entry =
   ; link: string
   ; content_hash: string
   ; feed: feed
+  ; tags_snapshot: string list
+        (** The tags from the last search response, as Emacs had them *)
   ; tags: string list
+        (** The tags shown: [tags_snapshot] with the pending changes applied *)
   ; is_unread: bool
   ; is_starred: bool
   ; published_ms: float }

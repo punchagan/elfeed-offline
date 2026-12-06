@@ -53,6 +53,7 @@ let entry_of_jv e : State.entry =
   ; link
   ; content_hash
   ; feed
+  ; tags_snapshot= tags
   ; tags
   ; is_unread
   ; is_starred
@@ -170,10 +171,13 @@ let update_entry_tags ~(state : State.model) (entry : State.entry) =
     | None ->
         []
   in
+  (* Always start from the snapshot, so applying the changes again gives the
+     same tags *)
   let updated_tags =
-    entry.tags
+    entry.tags_snapshot
     |> List.filter (fun t -> not (List.mem t state_removed_tags))
-    |> fun ts -> ts @ state_added_tags
+    |> fun ts ->
+    ts @ List.filter (fun t -> not (List.mem t ts)) state_added_tags
   in
   let is_unread = List.exists (String.equal "unread") updated_tags in
   let is_starred = List.exists (String.equal "starred") updated_tags in
