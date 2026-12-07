@@ -551,6 +551,17 @@ module Tags = struct
       patch_all cache (List.filter is_search keys))
   ;;
 
+  (* Log a failure, and carry on as if it had worked *)
+  let or_log msg fut =
+    Fut.map
+      (function
+        | Ok () -> Ok ()
+        | Error e ->
+          Console.log [ Jv.of_string msg; e ];
+          Ok ())
+      fut
+  ;;
+
   (* Only one sync at a time *)
   let syncing = ref false
 
@@ -572,17 +583,11 @@ module Tags = struct
                let landed = List.rev landed in
                let _ =
                  let open Fut.Result_syntax in
-                 let* () = save () in
-                 (* A failure here mustn't keep the pages from hearing
-                       what landed *)
+                 (* Neither failing must keep the pages from hearing what
+                    landed: the table in memory is up to date anyway *)
+                 let* () = or_log "Failed to save pending tag changes" (save ()) in
                  let* () =
-                   Fut.map
-                     (function
-                       | Ok () -> Ok ()
-                       | Error e ->
-                         Console.log [ Jv.of_string "Failed to patch cached searches"; e ];
-                         Ok ())
-                     (patch_cached_searches landed)
+                   or_log "Failed to patch cached searches" (patch_cached_searches landed)
                  in
                  notify ~landed
                in
