@@ -58,6 +58,22 @@ let update_status () =
   set_status status
 ;;
 
+(* How many tag changes haven't reached Emacs yet. Its own line, so search
+   statuses don't overwrite it; hidden when there are none. *)
+let update_pending_tags () =
+  let el = get_element_by_id_exn "pending-tags" in
+  let n = List.length (Elfeed_shared.Tag_sync.to_list State.state.pending_tags) in
+  if n = 0
+  then El.set_at (Jstr.v "hidden") (Some Jstr.empty) el
+  else (
+    El.set_at (Jstr.v "hidden") None el;
+    set_text
+      el
+      (if n = 1
+       then "1 tag change waiting to sync"
+       else Printf.sprintf "%d tag changes waiting to sync" n))
+;;
+
 let update_entries () =
   let root = Lwd.observe entries_doc in
   let render () =
@@ -65,7 +81,8 @@ let update_entries () =
     apply_tag_updates ();
     refilter_entries ();
     update_selected_index ();
-    update_status ()
+    update_status ();
+    update_pending_tags ()
   in
   Lwd.set_on_invalidate root (fun _ ->
     G.request_animation_frame (fun _ -> render ()) |> ignore);
@@ -300,14 +317,7 @@ let on_message e =
                Elfeed_shared.Tag_sync.apply_landed ~webid e.tags_snapshot landed
            })
       State.state.entries;
-    State.bump_update_entries ();
-    let n = List.length pending in
-    let msg =
-      if n > 0
-      then Printf.sprintf "%d updates pending until online." n
-      else "All tag updates synchronized with server."
-    in
-    set_status msg
+    State.bump_update_entries ()
   | Set_last_update { timestamp } ->
     Heartbeat.set_last_update timestamp;
     (match Ptime.of_float_s timestamp with
