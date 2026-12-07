@@ -433,6 +433,11 @@ module Tags = struct
     Notify.notify_all (Msg.Pending_tags { pending = Tag_sync.to_list t; landed })
   ;;
 
+  (* A request Emacs hasn't answered by then is given up, and its changes
+     stay pending. Otherwise a connection that hangs would keep [syncing] set,
+     and block every later sync until the browser stops the service worker. *)
+  let request_timeout_ms = 10_000
+
   let mk_tags_request ({ op; tag; webids } : Tag_sync.request) =
     let action_key =
       match op with
@@ -449,8 +454,16 @@ module Tags = struct
     let headers =
       Fetch.Headers.of_assoc [ Jstr.v "content-type", Jstr.v "application/json" ]
     in
+    let signal =
+      Jv.call
+        (Jv.get Jv.global "AbortSignal")
+        "timeout"
+        [| Jv.of_int request_timeout_ms |]
+      |> Abort.Signal.of_jv
+    in
     let init =
       Fetch.Request.init
+        ~signal
         ~method':(Jstr.v "PUT")
         ~headers
         ~credentials:Fetch.Request.Credentials.same_origin
