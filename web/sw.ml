@@ -192,16 +192,18 @@ module Notify = struct
               let old = Jv.to_jv_list old in
               let* new_ = Fetch.Response.as_body response |> Fetch.Body.json in
               let new_ = Jv.to_jv_list new_ in
-              let old_ids =
-                List.map (fun jv -> Jv.get jv "webid" |> Jv.to_string) old
+              (* Each entry's webid and tags, so that a change of tags alone,
+                 e.g. made in Emacs, also counts *)
+              let summary entries =
+                List.map
+                  (fun jv ->
+                    ( Jv.get jv "webid" |> Jv.to_string
+                    , Jv.get jv "tags" |> Jv.to_list Jv.to_string
+                      |> List.sort String.compare ) )
+                  entries
+                |> List.sort compare
               in
-              let new_ids =
-                List.map (fun jv -> Jv.get jv "webid" |> Jv.to_string) new_
-              in
-              let is_different =
-                List.length old_ids <> List.length new_ids
-                || List.exists (fun jv -> not (List.mem jv old_ids)) new_ids
-              in
+              let is_different = summary old <> summary new_ in
               if not is_different then Fut.ok ()
               else
                 let elapsed =
