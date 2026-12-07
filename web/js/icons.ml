@@ -19,16 +19,17 @@ let star_button_el (data : State.entry) =
             </svg>|}
   in
   let star_btn =
-    El.v (Jstr.v "button")
+    El.v
+      (Jstr.v "button")
       ~at:
         [ At.class'
-            (Jstr.v
-               (if data.is_starred then "star starred" else "star unstarred") )
+            (Jstr.v (if data.is_starred then "star starred" else "star unstarred"))
         ]
       []
   in
   let _ = Jv.set (Brr.El.to_jv star_btn) "innerHTML" (Jv.of_string svg) in
   star_btn
+;;
 
 let read_unread_el (data : State.entry) =
   let svg_read =
@@ -70,12 +71,12 @@ let read_unread_el (data : State.entry) =
             </svg>|}
   in
   let btn =
-    El.v (Jstr.v "button")
-      ~at:
-        [ At.class'
-            (Jstr.v (if data.is_unread then "read-btn" else "unread-btn")) ]
+    El.v
+      (Jstr.v "button")
+      ~at:[ At.class' (Jstr.v (if data.is_unread then "read-btn" else "unread-btn")) ]
       []
   in
   let svg = if data.is_unread then svg_read else svg_unread in
   let _ = Jv.set (Brr.El.to_jv btn) "innerHTML" (Jv.of_string svg) in
   btn
+;;

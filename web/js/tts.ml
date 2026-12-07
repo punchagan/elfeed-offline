@@ -4,24 +4,21 @@ module Media = Brr_io.Media
 let model =
   lazy
     (let phonon = Jv.get Jv.global "PhononTTS" in
-     let config =
-       Jv.obj [|("lang", Jv.of_string "en"); ("device", Jv.of_string "auto")|]
-     in
-     let promise = Jv.call phonon "load" [|config|] in
-     Fut.of_promise ~ok:Fun.id promise )
+     let config = Jv.obj [| "lang", Jv.of_string "en"; "device", Jv.of_string "auto" |] in
+     let promise = Jv.call phonon "load" [| config |] in
+     Fut.of_promise ~ok:Fun.id promise)
+;;
 
 let speak ?voice text =
   let open Fut.Result_syntax in
   let* tts = Lazy.force model in
   let opts =
     match voice with
-    | None ->
-        Jv.obj [||]
-    | Some v ->
-        Jv.obj [|("voice", Jv.of_string v)|]
+    | None -> Jv.obj [||]
+    | Some v -> Jv.obj [| "voice", Jv.of_string v |]
   in
-  Fut.of_promise ~ok:Blob.of_jv
-    (Jv.call tts "synthWav" [|Jv.of_string text; opts|])
+  Fut.of_promise ~ok:Blob.of_jv (Jv.call tts "synthWav" [| Jv.of_string text; opts |])
+;;
 
 let speak_timed ?voice text =
   let open Fut.Result_syntax in
@@ -36,10 +33,13 @@ let speak_timed ?voice text =
   Console.log
     [ Jstr.v
         (Printf.sprintf
-           "TTS generation took %.2f seconds for %.2f seconds audio (%.2fx \
-            real-time)"
-           gen_s audio_s (audio_s /. gen_s) ) ] ;
+           "TTS generation took %.2f seconds for %.2f seconds audio (%.2fx real-time)"
+           gen_s
+           audio_s
+           (audio_s /. gen_s))
+    ];
   Fut.ok blob
+;;
 
 (* DEBUG: Use this to log the time it takes to generate TTS audio *)
 (* let speak = speak_timed *)
