@@ -477,6 +477,51 @@ module Tags = struct
                 Console.log [Jv.of_string (Printf.sprintf "Tag sync: status %d" status)] ;
                 Fut.return landed ) )
 
+  (* Apply what Emacs confirmed to the tags in every cached search response,
+     so that a search answered from the cache doesn't bring back the tags
+     from before the sync *)
+  let patch_cached_searches (landed : Tag_sync.request list) =
+    let open Fut.Result_syntax in
+    let is_search request =
+      match Uri.of_jstr (Fetch.Request.url request) with
+      | Ok uri ->
+          Jstr.equal (Uri.path uri) (Jstr.v "/elfeed/search")
+      | Error _ ->
+          false
+    in
+    let patch cache key =
+      let* response = Cache.match' cache key in
+      match response with
+      | None ->
+          Fut.ok ()
+      | Some response ->
+          let* jv = Fetch.Response.as_body response |> Fetch.Body.json in
+          let changed = ref false in
+          List.iter
+            (fun e ->
+              let webid = Jv.get e "webid" |> Jv.to_string in
+              let tags = Jv.get e "tags" |> Jv.to_list Jv.to_string in
+              let tags' = Tag_sync.apply_landed ~webid tags landed in
+              if tags' <> tags then (
+                changed := true ;
+                Jv.set e "tags" (Jv.of_list Jv.of_string tags') ) )
+            (Jv.to_jv_list jv) ;
+          if !changed then Cache.put cache key (json_response jv) else Fut.ok ()
+    in
+    let rec patch_all cache = function
+      | [] ->
+          Fut.ok ()
+      | key :: rest ->
+          let* () = patch cache key in
+          patch_all cache rest
+    in
+    if landed = [] then Fut.ok ()
+    else
+      let storage = Fetch.caches () in
+      let* cache = Cache_storage.open' storage Config.c_content in
+      let* keys = Cache.keys cache in
+      patch_all cache (List.filter is_search keys)
+
   (* Only one sync at a time *)
   let syncing = ref false
 
@@ -495,10 +540,24 @@ module Tags = struct
           | requests ->
               Fut.await (send_all ~landed:[] requests) (fun landed ->
                   syncing := false ;
+                  let landed = List.rev landed in
                   let _ =
                     let open Fut.Result_syntax in
                     let* () = save () in
-                    notify ~landed:(List.rev landed)
+                    (* A failure here mustn't keep the pages from hearing
+                       what landed *)
+                    let* () =
+                      Fut.map
+                        (function
+                          | Ok () ->
+                              Ok ()
+                          | Error e ->
+                              Console.log
+                                [Jv.of_string "Failed to patch cached searches"; e] ;
+                              Ok () )
+                        (patch_cached_searches landed)
+                    in
+                    notify ~landed
                   in
                   () ) ) ) )
 
