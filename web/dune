@@ -39,7 +39,7 @@
    (deps
     (source_tree %{workspace_root}/web/vendor/node_modules/phonon-tts))
    (action
-    (run cp -R %{workspace_root}/web/vendor/node_modules/phonon-tts .)))))
+    (run cp -RL %{workspace_root}/web/vendor/node_modules/phonon-tts .)))))
 
 (alias
  (name dist)
