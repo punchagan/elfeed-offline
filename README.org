@@ -2,26 +2,25 @@
 
 Offline reading for Elfeed posts using a Service worker
 
-I wrote a blog post [[https://punchagan.muse-amuse.in/blog/offline-friendly-elfeed-web-ui/][here]] with more details on the motivation to build it and an
-overview of how it works.
+Elfeed-offline is an alternative web UI for ~elfeed-web~, for reading your
+feeds on your phone or another device even when the Emacs web server is not
+running or out of reach. Emacs serves it, along with the Elfeed API, and a
+service worker in the browser caches entries for offline reading and syncs tag
+changes when you are back online.
 
-Elfeed-offline replaces the default web UI of ~elfeed-web~. Emacs serves the app
-and the Elfeed API, and a service worker in the browser caches entries for
-offline reading and syncs tag changes when you are back online.
+Try the [[https://elfeed-offline.muse-amuse.in/][demo]], with sample data. You can read the original announcement and any
+other updates about it [[https://punchagan.muse-amuse.in/tags/elfeed-offline/][here]].
 
 ** Installation
 
-- Install and configure [[https://github.com/emacs-elfeed/elfeed/][~elfeed~]] and the [[https://github.com/emacs-elfeed/elfeed-web][~elfeed-web~]] packages.
+- Install and configure the [[https://github.com/emacs-elfeed/elfeed/][~elfeed~]] and [[https://github.com/emacs-elfeed/elfeed-web][~elfeed-web~]] packages.
 
 - Download the latest ~elfeed-offline-<version>.tar.gz~ from the [[https://github.com/punchagan/elfeed-offline/releases][releases page]],
   and unpack it somewhere, for example in =~/.local/share/=. To try the latest
-  development version instead, download
-  https://elfeed-offline.muse-amuse.in/elfeed-offline.tar.gz, which is rebuilt
-  on every change, and unpacks into =elfeed-offline/=.
+  development version instead, download the tarball [[https://elfeed-offline.muse-amuse.in/elfeed-offline.tar.gz][here]].
 
 - Point ~elfeed-web-data-root~ at the unpacked directory, so that the Elfeed
-  web server serves Elfeed-offline instead of its default UI. Keep the trailing
-  slash.
+  web server serves Elfeed-offline instead of its default UI.
 
   #+begin_src emacs-lisp
     (setq elfeed-web-data-root "~/.local/share/elfeed-offline-<version>/")
@@ -44,10 +43,13 @@ offline reading and syncs tag changes when you are back online.
 - Start the Elfeed web server using ~M-x elfeed-web-start~, and open
   http://localhost:8080/elfeed/ (if you haven't changed ~httpd-port~).
 
+  On the same computer, that's all: browsers treat =localhost= as secure, so
+  the service worker, offline reading and tag syncing work without HTTPS.
+
 ** Reading on other devices
 
-Service workers only work on =localhost= or over HTTPS, so other devices need an
-HTTPS URL. The simplest way is [[https://tailscale.com/][Tailscale]]:
+Service workers only work on =localhost= or over HTTPS, so other devices need
+an HTTPS URL. The "simplest" way is [[https://tailscale.com/][Tailscale]]:
 
 #+begin_src sh
   tailscale serve --bg 8080
@@ -55,16 +57,16 @@ HTTPS URL. The simplest way is [[https://tailscale.com/][Tailscale]]:
 
 Then open ~https://<machine>.<tailnet>.ts.net/elfeed/~ on any device on your
 tailnet. The URL stays the same across restarts, which matters, since the
-offline cache and pending tag changes belong to the URL. Any other HTTPS reverse
-proxy in front of the Elfeed web server works too.
+offline cache and pending tag changes belong to the URL. Any other HTTPS
+reverse proxy in front of the Elfeed web server works too, for example Caddy
+with a certificate for your own domain, over WireGuard or your home network.
 
 There is no authentication: anyone who can reach the Elfeed web server can read
 and tag your entries. ~tailscale serve~ limits access to your tailnet, but it
 exposes everything served by ~simple-httpd~, not only Elfeed. Don't use
 ~tailscale funnel~, which makes it public.
 
-Wait for a few seconds after opening the app, to make sure everything is cached
-in the browser for offline reading. Enjoy reading!
+Enjoy reading!
 
 ** Development
 
