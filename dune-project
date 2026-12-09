@@ -1,5 +1,6 @@
 (lang dune 3.26)
 
+(gitignore enable)
 
 (name elfeed-offline)
 

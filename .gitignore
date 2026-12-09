@@ -1,6 +1,4 @@
 /_build/
-/dev-tools.locks/
-/dune.lock/
 /web/elfeed/
 /web/icons/icon-maskable.svg
 node_modules/
