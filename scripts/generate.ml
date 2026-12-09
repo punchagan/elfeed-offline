@@ -4,11 +4,15 @@ let feeds =
   [ "https://punchagan.github.io/planet-ocaml/feed.xml"
   ; "https://planet.emacslife.com/atom.xml"
   ; "https://planet.haskell.org/atom.xml"
-  ; "https://perl.theplanetarium.org/atom.xml"
-  ; "https://planet.scheme.org/atom.xml"
   ; "https://planet.clojure.in/atom.xml"
-    (* FIXME: RSS support  "https://planet.lisp.org/rss20.xml" *)
-    (* FIXME: RSS support  "https://planetpython.org/rss20.xml" *)
+  ; "https://planet.lisp.org/rss20.xml"
+  ; "https://planetpython.org/rss20.xml"
+    (* Left out: Syndic rejects the whole feed. Its [?relaxed] parsing rules
+       could cover these.
+       - Planet Perl has dates without a time zone, e.g. 2026-11-10T02:19:17:
+         "https://planet.perlhacks.com/atom.xml"
+       - Planet Scheme has a <source> without an <id>:
+         "https://planet.scheme.org/atom.xml" *)
   ]
 ;;
 
@@ -102,23 +106,39 @@ let write_content_files ~content_dir entries =
     entries
 ;;
 
-(* Fetch and parse an Atom feed *)
+(* Parse a feed as Atom, or else as RSS 2.0, converted to Atom. Each attempt
+   needs its own input: parsing consumes it. *)
+let parse_feed ~uri body =
+  let input () = Xmlm.make_input (`String (0, body)) in
+  match Syndic.Atom.parse ~xmlbase:uri (input ()) with
+  | feed -> "Atom", feed
+  | exception atom_error ->
+    (match Syndic.Rss2.parse ~xmlbase:uri (input ()) with
+     | channel -> "RSS", Syndic.Rss2.to_atom ~self:uri channel
+     (* Neither: the Atom error says more, since most feeds are Atom *)
+     | exception _ -> raise atom_error)
+;;
+
+(* Fetch and parse a feed *)
 let fetch_feed url =
   let uri = Uri.of_string url in
   Cohttp_lwt_unix.Client.get uri
   >>= fun (response, content) ->
   Cohttp_lwt.Body.to_string content
   >>= fun body ->
-  let source = `String (0, body) in
-  let input = Xmlm.make_input source in
-  match Syndic.Atom.parse ~xmlbase:uri input with
+  match parse_feed ~uri body with
   | exception e ->
-    Printf.eprintf "Error parsing feed %s: %s\n" url (Printexc.to_string e);
+    let msg =
+      match e with
+      | Syndic.Atom.Error.Error _ -> Syndic.Atom.Error.to_string e
+      | e -> Printexc.to_string e
+    in
+    Printf.eprintf "Error parsing feed %s: %s\n" url msg;
     Lwt.return []
-  | feed ->
+  | format, feed ->
     let title = feed.title |> text_construct_to_string in
     let entries = feed.entries in
-    Printf.printf "Parsed Atom feed: %s (%d entries)\n" title (List.length entries);
+    Printf.printf "Parsed %s feed: %s (%d entries)\n" format title (List.length entries);
     let entries = List.map (entry_to_json url title) entries in
     Lwt.return entries
 ;;
