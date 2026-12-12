@@ -42,4 +42,29 @@
  (tags
  ("elfeed" "rss" "feeds" "PWA" "offline" "emacs")))
 
+;; Browser tests, in test/e2e
+
+(package
+ (name elfeed-offline-e2e)
+ (synopsis "Browser tests for elfeed-offline")
+ (allow_empty)
+ (depends
+  (ocaml
+   (>= 5.5))
+  elfeed-offline
+  alcotest
+  cohttp-eio
+  eio_main
+  playwright
+  uri
+  yojson))
+
+;; The version in opam is from before a rewrite
+
+(pin
+ (url
+  "git+https://github.com/dmytro-melno/ocaml-playwright.git#53ae1dcf4ea16e6f3980e8cab7baa9056612f662")
+ (package
+  (name playwright)))
+
 ; See the complete stanza docs at https://dune.readthedocs.io/en/stable/reference/dune-project/index.html

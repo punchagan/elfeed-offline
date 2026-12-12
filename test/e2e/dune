@@ -1,0 +1,24 @@
+;; Browser tests: Chrome, driven by Playwright, runs the built app against a
+;; fake elfeed-web. From the root of the repository:
+;;
+;;   dune build @web/dist
+;;   dune exec test/e2e/e2e.exe
+;;
+;; Add e.g. `-- test articles' to run only some of them, or `-- list' to list
+;; them. They need Chrome and Node 20 or later. The first run downloads
+;; Playwright's driver (14 MB) to ~/.cache/ocaml-playwright.
+;;
+;; `dune test' doesn't run them: dune runs tests in a sandbox, where Chrome and
+;; the driver can't write to the home directory.
+
+(executable
+ (name e2e)
+ (libraries
+  alcotest
+  cohttp-eio
+  eio.unix
+  eio_main
+  elfeed_shared
+  playwright
+  uri
+  yojson))
