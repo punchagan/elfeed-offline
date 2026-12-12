@@ -76,6 +76,28 @@ let save_with_a_failure server _context page =
     (List.mem "hash2" (Fake_elfeed.article_requests server))
 ;;
 
+let clear_then_download_again server context page =
+  let check msg n = Alcotest.(check int) msg n (Fake_elfeed.full_searches server) in
+  Clock.install context;
+  open_app server page;
+  next_heartbeat context;
+  (* Wait for the download to finish, so that it doesn't overlap with Clear *)
+  Expect.to_contain_text "Prefetched content" (status page);
+  check "downloaded at the first heartbeat" 1;
+  (* "Are you sure?" *)
+  ignore (Page.once page Page.Dialog Dialog.accept);
+  button page "clear-cache" |> Locator.click;
+  Expect.to_have_text "Offline cache cleared." (status page);
+  next_heartbeat context;
+  Expect.to_contain_text "Prefetched content" (status page);
+  check "downloaded again after Clear" 2;
+  (* The articles too, not only the list *)
+  let times hash =
+    List.length (List.filter (String.equal hash) (Fake_elfeed.article_requests server))
+  in
+  Alcotest.(check int) "Entry 1's article was downloaded again" 2 (times "hash1")
+;;
+
 (* {1 Running them} *)
 
 (* Relative to the root of the repository, where [dune exec] is run *)
@@ -110,6 +132,7 @@ let () =
         ; ( "offline copy"
           , [ test "is downloaded once per update" full_download_once
             ; test "saves what it can" save_with_a_failure
+            ; test "is downloaded again after Clear" clear_then_download_again
             ] )
         ]
     with
