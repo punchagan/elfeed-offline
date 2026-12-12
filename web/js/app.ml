@@ -304,7 +304,9 @@ let on_message e =
     else set_status "UPDATED results available. Submit search to see updated results."
   | Cache_cleared status ->
     if status
-    then set_status "Offline cache cleared."
+    then (
+      Heartbeat.set_last_update 0.0;
+      set_status "Offline cache cleared.")
     else set_status "Failed to clear offline cache."
   | Pending_tags { pending; landed } ->
     State.state.pending_tags <- Elfeed_shared.Tag_sync.of_list pending;
