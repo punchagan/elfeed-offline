@@ -11,7 +11,7 @@ module Tag_sync = Elfeed_shared.Tag_sync
 module Config = struct
   let c_shell = "shell-v4" |> Jstr.v
   let c_content = "content-v5" |> Jstr.v
-  let c_tts = "tts-v1" |> Jstr.v
+  let c_tts = "tts-v2" |> Jstr.v
   let c_tags = "tags-v2" |> Jstr.v
   let caches = [ c_shell; c_content; c_tags; c_tts ]
 
