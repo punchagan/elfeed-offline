@@ -18,10 +18,10 @@ let press page key = Keyboard.press (Page.keyboard page) key
 
 (* Load the app, and wait until it shows the entries and the service worker
    controls it *)
-let open_app server page =
+let open_app ?(entries = 4) server page =
   ignore (Page.goto page (Fake_elfeed.url server));
   ignore (Page.wait_for_function page "() => !!navigator.serviceWorker.controller");
-  Expect.to_have_text "found 4 items" (status page)
+  Expect.to_have_text (Printf.sprintf "found %d items" entries) (status page)
 ;;
 
 (* Let the next heartbeat happen. Needs [Clock.install] before [open_app]. Only
@@ -98,6 +98,94 @@ let clear_then_download_again server context page =
   Alcotest.(check int) "Entry 1's article was downloaded again" 2 (times "hash1")
 ;;
 
+(* Runs [f] with a page in a Chrome that Playwright only connects to, and leaves
+   again when [f] returns. Then runs [after], with Chrome and the page still
+   open, but nobody debugging them. *)
+let with_undebugged_chrome env pw f ~after =
+  let profile = Filename.temp_dir "elfeed-offline-e2e" "" in
+  (* Some of Chrome's processes can still write to it for a moment *)
+  let rec delete_profile tries =
+    try Eio.Path.rmtree ~missing_ok:true Eio.Path.(env#fs / profile) with
+    | Eio.Io _ when tries > 0 ->
+      Eio_unix.sleep 0.2;
+      delete_profile (tries - 1)
+    | Eio.Io _ -> Printf.eprintf "Couldn't delete %s\n%!" profile
+  in
+  Fun.protect ~finally:(fun () -> delete_profile 25)
+  @@ fun () ->
+  Eio.Switch.run
+  @@ fun sw ->
+  let null = Eio.Path.(open_out ~sw ~create:`Never (env#fs / "/dev/null")) in
+  let chrome =
+    Eio.Process.spawn
+      ~sw
+      env#process_mgr
+      ~stdout:null
+      ~stderr:null
+      [ "google-chrome"
+      ; "--headless=new"
+      ; "--no-sandbox"
+      ; "--no-first-run"
+      ; "--remote-debugging-port=0"
+      ; "--user-data-dir=" ^ profile
+      ; "about:blank"
+      ]
+  in
+  Fun.protect ~finally:(fun () ->
+    Eio.Process.signal chrome Sys.sigterm;
+    ignore (Eio.Process.await chrome))
+  @@ fun () ->
+  (* Chrome writes the port it picked to this file *)
+  let port_file = Filename.concat profile "DevToolsActivePort" in
+  let read_port () =
+    try In_channel.with_open_text port_file In_channel.input_line with
+    | Sys_error _ -> None
+  in
+  let rec port tries =
+    match read_port () with
+    | Some port -> port
+    | None when tries = 0 -> failwith "Chrome didn't start"
+    | None ->
+      Eio_unix.sleep 0.1;
+      port (tries - 1)
+  in
+  let browser =
+    BrowserType.connect_over_cdp (chromium pw) ("http://127.0.0.1:" ^ port 100)
+  in
+  let context = List.hd (Browser.contexts browser) in
+  f context (BrowserContext.new_page context);
+  Browser.close browser;
+  after ()
+;;
+
+(* Chrome stops a service worker that looks idle after 30 seconds, but not while
+   it's being debugged, as Playwright does. This download takes 75 seconds: 100
+   articles, 4 at a time, 3 seconds each. So there's a heartbeat in the middle of
+   it, which must not start a second download. *)
+let long_download env pw server =
+  Fake_elfeed.set_article_delay server 3.;
+  with_undebugged_chrome
+    env
+    pw
+    (fun context page ->
+       Clock.install context;
+       open_app ~entries:100 server page;
+       next_heartbeat context)
+    ~after:(fun () ->
+      let distinct () =
+        List.length (List.sort_uniq String.compare (Fake_elfeed.article_requests server))
+      in
+      let deadline = Unix.gettimeofday () +. 85. in
+      while distinct () < 100 && Unix.gettimeofday () < deadline do
+        Eio_unix.sleep 0.5
+      done;
+      Alcotest.(check int) "all articles downloaded" 100 (distinct ());
+      Alcotest.(check int)
+        "each of them once"
+        100
+        (List.length (Fake_elfeed.article_requests server)))
+;;
+
 (* {1 Running them} *)
 
 (* Relative to the root of the repository, where [dune exec] is run *)
@@ -112,12 +200,16 @@ let () =
   @@ fun pw ->
   let browser = BrowserType.launch ~channel:"chrome" (chromium pw) in
   (* Each test gets its own server and a fresh browser profile *)
+  let with_server ?entries f =
+    Eio.Switch.run
+    @@ fun sw ->
+    let dist = Eio.Path.(env#fs / dist) in
+    f (Fake_elfeed.start ~sw ~net:env#net ~clock:env#clock ~dist ?entries ())
+  in
   let test name f =
     Alcotest.test_case name `Quick (fun () ->
-      Eio.Switch.run
-      @@ fun sw ->
-      let dist = Eio.Path.(env#fs / dist) in
-      let server = Fake_elfeed.start ~sw ~net:env#net ~clock:env#clock ~dist () in
+      with_server
+      @@ fun server ->
       let context = Browser.new_context browser in
       Fun.protect
         ~finally:(fun () -> BrowserContext.close context)
@@ -133,6 +225,8 @@ let () =
           , [ test "is downloaded once per update" full_download_once
             ; test "saves what it can" save_with_a_failure
             ; test "is downloaded again after Clear" clear_then_download_again
+            ; Alcotest.test_case "isn't cut off when it's long" `Slow (fun () ->
+                with_server ~entries:100 (long_download env pw))
             ] )
         ]
     with

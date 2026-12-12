@@ -707,13 +707,18 @@ let on_message e =
   try
     match Msg.of_jv data with
     | Prefetch_request { hashes; notify; prefetch_search; notify_last_update } ->
+      (* Chrome stops a service worker that looks idle after about 30 seconds *)
+      let wait_until fut =
+        Ev.Extendable.wait_until (Message.Ev.as_extendable (Ev.as_type e)) fut
+      in
       let n = List.length hashes in
-      if n > 0 then Prefetch.prefetch_content ~notify hashes |> ignore;
+      if n > 0 then wait_until (Prefetch.prefetch_content ~notify hashes);
       if prefetch_search
       then (
         let delay_ms = if n > 0 then Prefetch.delay_ms else 0 in
-        Fut.await (Fut.tick ~ms:delay_ms) (fun () ->
-          Prefetch.prefetch_alternate_search_with_content ~notify_last_update () |> ignore))
+        wait_until
+          (Fut.bind (Fut.tick ~ms:delay_ms) (fun () ->
+             Prefetch.prefetch_alternate_search_with_content ~notify_last_update ())))
     | Delete_cache ->
       let storage = Fetch.caches () in
       Fut.await (Cache_storage.delete storage Config.c_content) (function

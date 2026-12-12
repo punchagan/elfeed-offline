@@ -20,5 +20,6 @@
   eio_main
   elfeed_shared
   playwright
+  unix
   uri
   yojson))
