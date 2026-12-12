@@ -4,7 +4,14 @@ module Media = Brr_io.Media
 let model =
   lazy
     (let phonon = Jv.get Jv.global "PhononTTS" in
-     let config = Jv.obj [| "lang", Jv.of_string "en"; "device", Jv.of_string "auto" |] in
+     let config =
+       Jv.obj
+         [| "lang", Jv.of_string "en"
+          ; "device", Jv.of_string "auto"
+          ; (* Also read dates, times and phone numbers like a person would *)
+            "rewrites", Jv.of_string "all"
+         |]
+     in
      let promise = Jv.call phonon "load" [| config |] in
      Fut.of_promise ~ok:Fun.id promise)
 ;;
