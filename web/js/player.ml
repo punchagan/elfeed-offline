@@ -123,13 +123,6 @@ let render () =
         (Util.get_element_by_id_exn "player-next")
     else El.set_at At.Name.disabled None (Util.get_element_by_id_exn "player-next");
     (* Disable prev entry button *)
-    Console.log
-      [ Jv.of_string
-          (Printf.sprintf
-             "entry_index: %d, playlist length: %d"
-             entry_index
-             (List.length playlist))
-      ];
     let prev_entry_btn = Util.get_element_by_id_exn "player-prev-entry" in
     if entry_index <= 0
     then El.set_at At.Name.disabled (Some (Jstr.v "true")) prev_entry_btn
