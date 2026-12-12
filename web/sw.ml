@@ -81,8 +81,14 @@ module WrapContent = struct
   ;;
 
   let html_response ~status html =
+    (* Articles are on the app's origin, so their scripts could do anything the app
+       can. This blocks them, but not those of pages embedded from other sites,
+       like video players. *)
     let headers =
-      Fetch.Headers.of_assoc [ Jstr.v "content-type", Jstr.v "text/html; charset=utf-8" ]
+      Fetch.Headers.of_assoc
+        [ Jstr.v "content-type", Jstr.v "text/html; charset=utf-8"
+        ; Jstr.v "content-security-policy", Jstr.v "script-src 'none'"
+        ]
     in
     let init = Fetch.Response.init ~headers ~status () in
     let body = Fetch.Body.of_jstr (Jstr.v (wrap_html html)) in

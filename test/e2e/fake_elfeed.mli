@@ -26,6 +26,13 @@ val url : t -> string
 (** Seconds to wait before sending an article *)
 val set_article_delay : t -> float -> unit
 
+(** Use this HTML for the article with this content hash *)
+val set_article : t -> string -> string -> unit
+
+(** A page on another origin, for embedding in an article, like a video player. It
+    shows "Embedded page works", with a script. *)
+val embed_url : t -> string
+
 (** Answer 404 for the articles with these content hashes *)
 val set_failing_articles : t -> string list -> unit
 

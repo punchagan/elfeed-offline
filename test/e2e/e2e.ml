@@ -48,6 +48,26 @@ let n_then_p server _context page =
   Expect.to_contain_text "Content of hash1" (article page)
 ;;
 
+(* Videos, charts and podcast players need their scripts. But the article is on
+   the app's origin, so its own scripts could do anything the app can. *)
+let embeds_but_no_scripts server _context page =
+  Fake_elfeed.set_article
+    server
+    "hash1"
+    (Printf.sprintf
+       {|<p id="text">The article</p>
+         <script>document.getElementById("text").append(", script ran")</script>
+         <img src="data:," onerror="document.getElementById('text').append(', handler ran')">
+         <iframe src="%s"></iframe>|}
+       (Fake_elfeed.embed_url server));
+  open_app server page;
+  entry page "Entry 1" |> Locator.locator ".title" |> Locator.click;
+  let article = Page.locator page "#content" |> Locator.content_frame in
+  let embed = FrameLocator.frame_locator "iframe" article in
+  Expect.to_have_text "Embedded page works" (FrameLocator.locator "body" embed);
+  Expect.to_have_text "The article" (FrameLocator.locator "#text" article)
+;;
+
 let full_download_once server context page =
   let check msg n = Alcotest.(check int) msg n (Fake_elfeed.full_searches server) in
   Clock.install context;
@@ -220,7 +240,10 @@ let () =
       Alcotest.run
         ~and_exit:false
         "elfeed-offline e2e"
-        [ "articles", [ test "n then p shows the first article" n_then_p ]
+        [ ( "articles"
+          , [ test "n then p shows the first article" n_then_p
+            ; test "embedded pages run, article scripts don't" embeds_but_no_scripts
+            ] )
         ; ( "offline copy"
           , [ test "is downloaded once per update" full_download_once
             ; test "saves what it can" save_with_a_failure

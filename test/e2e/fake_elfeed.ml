@@ -9,6 +9,7 @@ type entry =
 type t =
   { port : int
   ; entries : entry list
+  ; mutable articles : (string * string) list (* HTML by content hash *)
   ; mutable article_delay : float
   ; mutable failing_articles : string list
   ; mutable forbidden : bool
@@ -19,6 +20,10 @@ type t =
   }
 
 let url t = Printf.sprintf "http://127.0.0.1:%d/elfeed/" t.port
+
+(* Another host name makes it another origin *)
+let embed_url t = Printf.sprintf "http://localhost:%d/embed" t.port
+let set_article t hash html = t.articles <- (hash, html) :: t.articles
 let set_article_delay t delay = t.article_delay <- delay
 let set_failing_articles t hashes = t.failing_articles <- hashes
 let set_forbidden t forbidden = t.forbidden <- forbidden
@@ -72,7 +77,11 @@ let article t ~clock hash =
   Eio.Time.sleep clock t.article_delay;
   if List.mem hash t.failing_articles
   then error `Not_found
-  else respond ~content_type:"text/html" (Printf.sprintf "<p>Content of %s</p>" hash)
+  else (
+    let default = Printf.sprintf "<p>Content of %s</p>" hash in
+    List.assoc_opt hash t.articles
+    |> Option.value ~default
+    |> respond ~content_type:"text/html")
 ;;
 
 (* Like elfeed-web: if any of the webids is unknown, change nothing *)
@@ -137,6 +146,10 @@ let handle t ~clock ~dist request body =
     | `GET, [ ""; "elfeed"; "update" ] ->
       respond ~content_type:"application/json" (Printf.sprintf "%.1f" t.update_time)
     | `PUT, [ ""; "elfeed"; "tags" ] -> change_tags t (Eio.Flow.read_all body)
+    | `GET, [ ""; "embed" ] ->
+      respond
+        ~content_type:"text/html"
+        "<body><script>document.body.append('Embedded page works')</script></body>"
     | `GET, "" :: "elfeed" :: rest -> file ~dist (String.concat "/" rest)
     | _ -> error `Not_found)
 ;;
@@ -163,6 +176,7 @@ let start ~sw ~net ~clock ~dist ?(entries = 4) () =
   let t =
     { port
     ; entries = List.init entries entry
+    ; articles = []
     ; article_delay = 0.
     ; failing_articles = []
     ; forbidden = false
