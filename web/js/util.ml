@@ -37,12 +37,14 @@ let toggle_query_term text =
   set_if_changed State.state.search_query new_q
 ;;
 
+let requested_path = ref (Jstr.v "start.html")
+
 let replace_iframe_location (el : El.t) (path : Jstr.t) =
-  let win = Jv.get (El.to_jv el) "contentWindow" in
-  let loc = Jv.get win "location" in
-  let pathname = Jv.get loc "pathname" in
-  if not (Jstr.equal (Jv.to_jstr pathname) path)
+  if not (Jstr.equal !requested_path path)
   then (
+    let win = Jv.get (El.to_jv el) "contentWindow" in
+    let loc = Jv.get win "location" in
+    requested_path := path;
     ignore @@ Jv.call loc "replace" [| Jv.of_jstr path |];
     (* Clear iframe body for visual feedback  *)
     let doc = Jv.get (El.to_jv el) "contentDocument" in
