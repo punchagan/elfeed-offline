@@ -68,6 +68,33 @@ let embeds_but_no_scripts server _context page =
   Expect.to_have_text "The article" (FrameLocator.locator "#text" article)
 ;;
 
+let links_leave_the_app_open server context page =
+  let url = Fake_elfeed.embed_url server in
+  Fake_elfeed.set_article
+    server
+    "hash1"
+    (Printf.sprintf
+       {|<a id="plain" href="%s">A link</a> <a id="top" target="_top" href="%s">Another</a>|}
+       url
+       url);
+  open_app server page;
+  entry page "Entry 1" |> Locator.locator ".title" |> Locator.click;
+  let click id =
+    Page.locator page "#content"
+    |> Locator.content_frame
+    |> FrameLocator.locator id
+    |> Locator.click
+  in
+  let tab =
+    BrowserContext.expect_event context BrowserContext.Page (fun () -> click "#plain")
+  in
+  Expect.to_have_text "Embedded page works" (Page.locator tab "body");
+  (* Would replace the whole app, if it could *)
+  click "#top";
+  Eio_unix.sleep 0.5;
+  Expect.to_have_text "found 4 items" (status page)
+;;
+
 let full_download_once server context page =
   let check msg n = Alcotest.(check int) msg n (Fake_elfeed.full_searches server) in
   Clock.install context;
@@ -243,6 +270,7 @@ let () =
         [ ( "articles"
           , [ test "n then p shows the first article" n_then_p
             ; test "embedded pages run, article scripts don't" embeds_but_no_scripts
+            ; test "links can't replace the app" links_leave_the_app_open
             ] )
         ; ( "offline copy"
           , [ test "is downloaded once per update" full_download_once
