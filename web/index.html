@@ -404,7 +404,12 @@
     <main>
       <aside id="results"></aside>
       <section id="reader">
-        <iframe id="content" tabindex="-1" src="start.html"></iframe>
+        <iframe
+          id="content"
+          tabindex="-1"
+          src="start.html"
+          sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox"
+        ></iframe>
       </section>
       <audio id="tts-player" hidden></audio>
     </main>
