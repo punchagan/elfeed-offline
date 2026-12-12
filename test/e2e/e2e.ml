@@ -65,6 +65,17 @@ let full_download_once server context page =
   check "once more after an Elfeed update" 2
 ;;
 
+let save_with_a_failure server _context page =
+  Fake_elfeed.set_failing_articles server [ "hash2" ];
+  open_app server page;
+  button page "save-offline" |> Locator.click;
+  Expect.to_contain_text "Saved 3 items" (status page);
+  Alcotest.(check bool)
+    "asked for the failing article"
+    true
+    (List.mem "hash2" (Fake_elfeed.article_requests server))
+;;
+
 (* {1 Running them} *)
 
 (* Relative to the root of the repository, where [dune exec] is run *)
@@ -96,7 +107,10 @@ let () =
         ~and_exit:false
         "elfeed-offline e2e"
         [ "articles", [ test "n then p shows the first article" n_then_p ]
-        ; "offline copy", [ test "is downloaded once per update" full_download_once ]
+        ; ( "offline copy"
+          , [ test "is downloaded once per update" full_download_once
+            ; test "saves what it can" save_with_a_failure
+            ] )
         ]
     with
     | () -> 0
