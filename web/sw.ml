@@ -268,6 +268,7 @@ module Prefetch = struct
     Notify.notify_all msg
   ;;
 
+  (* The result is determined once the whole download is finished *)
   let prefetch_content ?(notify = true) ?(notify_last_update = false) hashes =
     let total = List.length hashes in
     let q = Queue.create () in
@@ -275,19 +276,22 @@ module Prefetch = struct
     let done_ = ref 0 in
     let running = ref 0 in
     let finished = ref false in
+    let result, set_result = Fut.create () in
     let finish_if_done () =
       if (not !finished) && !running = 0 && Queue.is_empty q
       then (
         finished := true;
-        if notify_last_update then request_last_update_and_notify () |> ignore;
         if notify
         then
           (match !done_ with
-           | 0 ->
+           | 0 when total > 0 ->
              let msg = "Failed to prefetch any content hashes." in
              Notify.notify_all (Prefetch_error { msg })
            | d -> Notify.notify_all (Prefetch_done { total = d }))
-          |> ignore)
+          |> ignore;
+        if notify_last_update
+        then Fut.await (request_last_update_and_notify ()) (fun _ -> set_result (Ok ()))
+        else set_result (Ok ()))
     in
     let rec worker () =
       if Queue.is_empty q
@@ -317,41 +321,55 @@ module Prefetch = struct
     for _ = 1 to n do
       worker ()
     done;
-    if notify && total = 0 then Notify.notify_all (Prefetch_done { total = 0 }) |> ignore
+    (* No workers, so nobody else does it *)
+    if total = 0 then finish_if_done ();
+    result
   ;;
 
-  let prefetch_alternate_search_with_content ~notify_last_update () =
+  let download_alternate_search_with_content ~notify_last_update () =
     let open Fut.Result_syntax in
     let request = alternate_search_req () in
     let response = Fetch_strategy.network_only_and_cache request Config.c_content in
-    Fut.await response (function
+    Fut.bind response (function
+      | Ok response when Fetch.Response.ok response ->
+        let* response = Fetch.Response.as_body response |> Fetch.Body.json in
+        let hashes =
+          response
+          |> Jv.to_jv_list
+          |> List.filter (Jv.has "content")
+          |> List.map (fun jv -> Jv.get jv "content" |> Jv.to_string)
+        in
+        Console.log
+          [ Jv.of_string
+              (Printf.sprintf "Prefetching %d content hashes." (List.length hashes))
+          ];
+        clear_other_cache_keys () |> ignore;
+        let* () = prefetch_content ~notify:false ~notify_last_update hashes in
+        Console.log [ Jv.of_string "Prefetched alternate search content." ];
+        Fut.ok ()
       | Ok response ->
-        if not (Fetch.Response.ok response)
-        then
-          Console.log
-            [ Jv.of_string "Failed to prefetch alternate search content."; response ]
-        else (
-          let _ =
-            let open Fut.Result_syntax in
-            let* response = Fetch.Response.as_body response |> Fetch.Body.json in
-            let hashes =
-              response
-              |> Jv.to_jv_list
-              |> List.filter (Jv.has "content")
-              |> List.map (fun jv -> Jv.get jv "content" |> Jv.to_string)
-            in
-            Console.log
-              [ Jv.of_string
-                  (Printf.sprintf "Prefetching %d content hashes." (List.length hashes))
-              ];
-            prefetch_content ~notify:false ~notify_last_update hashes;
-            clear_other_cache_keys () |> ignore;
-            Console.log [ Jv.of_string "Prefetched alternate search content." ];
-            Fut.ok ()
-          in
-          ())
+        Console.log
+          [ Jv.of_string "Failed to prefetch alternate search content."; response ];
+        Fut.ok ()
       | Error e ->
-        Console.log [ Jv.of_string "Failed to prefetch alternate search content."; e ])
+        Console.log [ Jv.of_string "Failed to prefetch alternate search content."; e ];
+        Fut.ok ())
+  ;;
+
+  (* Only one at a time: a long download can still be running when the next
+     heartbeat asks for another *)
+  let downloading = ref false
+
+  let prefetch_alternate_search_with_content ~notify_last_update () =
+    if !downloading
+    then Fut.ok ()
+    else (
+      downloading := true;
+      Fut.map
+        (fun result ->
+           downloading := false;
+           result)
+        (download_alternate_search_with_content ~notify_last_update ()))
   ;;
 end
 
@@ -695,7 +713,7 @@ let on_message e =
       then (
         let delay_ms = if n > 0 then Prefetch.delay_ms else 0 in
         Fut.await (Fut.tick ~ms:delay_ms) (fun () ->
-          Prefetch.prefetch_alternate_search_with_content ~notify_last_update ()))
+          Prefetch.prefetch_alternate_search_with_content ~notify_last_update () |> ignore))
     | Delete_cache ->
       let storage = Fetch.caches () in
       Fut.await (Cache_storage.delete storage Config.c_content) (function
