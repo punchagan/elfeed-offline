@@ -303,10 +303,10 @@ module Prefetch = struct
           if notify
           then
             (match r with
-             | Ok _ ->
+             | Ok r when Fetch.Response.ok r ->
                incr done_;
                Notify.notify_all (Prefetch_progress { done_ = !done_; total })
-             | Error _ -> Notify.notify_all (Prefetch_error { msg = hash }))
+             | _ -> Notify.notify_all (Prefetch_error { msg = hash }))
             |> ignore;
           (* Best-effort fetch; don’t kill the pool on error *)
           ignore (worker ())))
