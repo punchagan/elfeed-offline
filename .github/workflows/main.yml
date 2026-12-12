@@ -26,6 +26,11 @@ jobs:
         uses: ocaml-dune/setup-dune@v2
         with:
           steps: "install-dune install-depexts build runtest"
+      - name: Run the browser tests
+        # Chrome and Node come with GitHub's Ubuntu images
+        run: |
+          dune build @web/dist
+          dune exec test/e2e/e2e.exe
       - name: Generate sample data
         run: |
           dune exec -- elfeed-offline-generate-sample
