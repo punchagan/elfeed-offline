@@ -37,7 +37,12 @@ let rec heartbeat () =
        (* Request prefetch for search data, if necessary  *)
        let _ =
          let* ts = Fetch.Body.text body in
-         let old = Storage.get_item storage key |> Option.value ~default:(Jstr.v "0") in
+         let ts = Jstr.to_float ts in
+         let old =
+           Storage.get_item storage key
+           |> Option.value ~default:(Jstr.v "0")
+           |> Jstr.to_float
+         in
          if ts > old
          then
            Msg.request_prefetch
