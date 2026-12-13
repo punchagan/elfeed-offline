@@ -42,6 +42,9 @@ val set_forbidden : t -> bool -> unit
 (** Close the connection without an answer, as if Emacs were out of reach *)
 val set_offline : t -> bool -> unit
 
+(** Add and remove tags of the entry with this webid, as if in Emacs *)
+val change_tags_in_emacs : t -> string -> add:string list -> remove:string list -> unit
+
 (** As if Elfeed had fetched its feeds: the time of the last update moves on *)
 val bump_update_time : t -> unit
 

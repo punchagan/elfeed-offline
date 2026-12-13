@@ -258,6 +258,20 @@ let changes_while_disabled_land_later server context page =
     (List.mem "unread" (Fake_elfeed.tags server "e1"))
 ;;
 
+let tags_changed_in_emacs_show_up server context page =
+  let star = entry page "Entry 2" |> Locator.locator ".star" in
+  Clock.install context;
+  open_app server page;
+  (* The saved copy of the list, which a search is answered from first *)
+  next_heartbeat context;
+  Expect.to_contain_text "Prefetched content" (status page);
+  Fake_elfeed.change_tags_in_emacs server "e2" ~add:[ "starred" ] ~remove:[];
+  (* The same entries in the same order: only the tags differ *)
+  Locator.press "Enter" (Page.locator page "#q");
+  Expect.to_have_class "star starred" star;
+  Expect.to_have_text "found 4 items" (status page)
+;;
+
 (* Runs [f] with a page in a Chrome that Playwright only connects to, and leaves
    again when [f] returns. Then runs [after], with Chrome and the page still
    open, but nobody debugging them. *)
@@ -404,6 +418,7 @@ let () =
             ; test
                 "changed while elfeed-web is disabled, saved once it's back"
                 changes_while_disabled_land_later
+            ; test "changed in Emacs, shown after a search" tags_changed_in_emacs_show_up
             ] )
         ]
     with

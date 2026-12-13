@@ -34,6 +34,15 @@ let article_requests t = List.rev t.article_requests
 let find t webid = List.find_opt (fun e -> e.webid = webid) t.entries
 let tags t webid = (find t webid |> Option.get).tags
 
+let change_entry_tags e ~add ~remove =
+  let added = List.filter (fun tag -> not (List.mem tag e.tags)) add in
+  e.tags <- List.filter (fun tag -> not (List.mem tag remove)) (e.tags @ added)
+;;
+
+let change_tags_in_emacs t webid ~add ~remove =
+  change_entry_tags (find t webid |> Option.get) ~add ~remove
+;;
+
 let respond ?(status = `OK) ~content_type body =
   let headers = Http.Header.of_list [ "content-type", content_type ] in
   Cohttp_eio.Server.respond_string ~headers ~status ~body ()
@@ -97,11 +106,7 @@ let change_tags t body =
   if List.compare_lengths entries webids <> 0
   then error `Not_found
   else (
-    List.iter
-      (fun e ->
-         let added = List.filter (fun tag -> not (List.mem tag e.tags)) add in
-         e.tags <- List.filter (fun tag -> not (List.mem tag remove)) (e.tags @ added))
-      entries;
+    List.iter (change_entry_tags ~add ~remove) entries;
     json (`Assoc (List.map (fun e -> e.webid, strings e.tags) entries)))
 ;;
 
