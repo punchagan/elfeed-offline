@@ -213,7 +213,8 @@ let play_chunk index =
              render ();
              play_blob blob |> ignore)
          | Error e ->
-           if is_current_session_index cur index then stop ();
+           if is_current_session_index cur index then pause ();
+           Array.set cur.audio index None;
            (* TODO: inform user? *)
            Console.log
              [ Jv.of_string
