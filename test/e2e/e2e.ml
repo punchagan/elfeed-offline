@@ -230,6 +230,34 @@ let read_entry_stays_hidden_offline server context page =
   Expect.to_have_count 0 (entry page "Entry 1")
 ;;
 
+let changes_while_disabled_land_later server context page =
+  let entry_1 = entry page "Entry 1" in
+  let click button = entry_1 |> Locator.locator button |> Locator.click in
+  let pending = Page.locator page "#pending-tags" in
+  Clock.install context;
+  open_app server page;
+  (* Also lists read entries, so that Entry 1 stays on the page *)
+  let q = Page.locator page "#q" in
+  Locator.fill "@30-days-ago" q;
+  Locator.press "Enter" q;
+  Expect.to_have_text "found 4 items" (status page);
+  (* Like Emacs with elfeed-web disabled *)
+  Fake_elfeed.set_forbidden server true;
+  click ".read-btn";
+  click ".unread-btn";
+  click ".read-btn";
+  Expect.to_be_visible (entry_1 |> Locator.locator ".unread-btn");
+  Expect.to_contain_text "waiting to sync" pending;
+  Fake_elfeed.set_forbidden server false;
+  next_heartbeat context;
+  Expect.to_be_hidden pending;
+  Expect.to_be_visible (entry_1 |> Locator.locator ".unread-btn");
+  Alcotest.(check bool)
+    "Emacs has it read"
+    false
+    (List.mem "unread" (Fake_elfeed.tags server "e1"))
+;;
+
 (* Runs [f] with a page in a Chrome that Playwright only connects to, and leaves
    again when [f] returns. Then runs [after], with Chrome and the page still
    open, but nobody debugging them. *)
@@ -373,6 +401,9 @@ let () =
             ; test
                 "read, then not listed by the offline copy"
                 read_entry_stays_hidden_offline
+            ; test
+                "changed while elfeed-web is disabled, saved once it's back"
+                changes_while_disabled_land_later
             ] )
         ]
     with
