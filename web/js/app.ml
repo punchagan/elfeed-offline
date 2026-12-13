@@ -447,6 +447,9 @@ let hookup_search_query_value () =
 ;;
 
 let hookup_iframe_url () =
+  (* The entry last marked read on opening: this also runs again on tag
+     changes, which mustn't count as opening it again *)
+  let marked = ref None in
   let root =
     (* NOTE: opened webid could get set much earlier than the entries have been
        fetched, and the entry may not be found in the state.entries. We use
@@ -467,6 +470,10 @@ let hookup_iframe_url () =
          let content_url =
            Printf.sprintf "/elfeed/content/%s" entry.content_hash |> Jstr.v
          in
+         if !marked <> Some webid
+         then (
+           marked := Some webid;
+           if entry.is_unread then Actions.Tags.mark_entry_as_read webid);
          Util.replace_iframe_location iframe content_url
        | None -> ())
     | None -> Util.replace_iframe_location iframe (Jstr.v "start.html")

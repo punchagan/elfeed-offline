@@ -35,8 +35,24 @@ let next_heartbeat context =
 (* {1 The tests} *)
 
 let n_then_p server _context page =
-  Fake_elfeed.set_article_delay server 1.;
   open_app server page;
+  (* Also lists read entries: opening Entry 1 marks it read, and p goes back
+     to it. A search also saves its articles: not Entry 2's, which must come
+     from the server, slowly. *)
+  let hash2_requests () =
+    List.length (List.filter (String.equal "hash2") (Fake_elfeed.article_requests server))
+  in
+  let before = hash2_requests () in
+  Fake_elfeed.set_failing_articles server [ "hash2" ];
+  let q = Page.locator page "#q" in
+  Locator.fill "@30-days-ago" q;
+  Locator.press "Enter" q;
+  Expect.to_have_text "found 4 items" (status page);
+  while hash2_requests () = before do
+    Eio_unix.sleep 0.05
+  done;
+  Fake_elfeed.set_failing_articles server [];
+  Fake_elfeed.set_article_delay server 1.;
   entry page "Entry 1" |> Locator.locator ".title" |> Locator.click;
   Expect.to_contain_text "Content of hash1" (article page);
   press page "n";
@@ -326,6 +342,35 @@ let hung_sync_doesnt_block_the_next server context page =
     (List.mem "starred" (Fake_elfeed.tags server "e4"))
 ;;
 
+let opened_is_read server _context page =
+  open_app server page;
+  entry page "Entry 1" |> Locator.locator ".title" |> Locator.click;
+  Expect.to_contain_text "Content of hash1" (article page);
+  Expect.to_be_visible (button page "mark-unread");
+  Expect.to_be_hidden (Page.locator page "#pending-tags");
+  Alcotest.(check bool)
+    "Emacs has it read"
+    false
+    (List.mem "unread" (Fake_elfeed.tags server "e1"))
+;;
+
+let opened_then_unread_stays_unread server context page =
+  Clock.install context;
+  open_app server page;
+  entry page "Entry 1" |> Locator.locator ".title" |> Locator.click;
+  Expect.to_be_visible (button page "mark-unread");
+  button page "mark-unread" |> Locator.click;
+  Expect.to_be_visible (button page "mark-read");
+  (* Tag changes and fresh lists must not count as opening it again *)
+  next_heartbeat context;
+  Expect.to_be_hidden (Page.locator page "#pending-tags");
+  Expect.to_be_visible (button page "mark-read");
+  Alcotest.(check bool)
+    "Emacs has it unread"
+    true
+    (List.mem "unread" (Fake_elfeed.tags server "e1"))
+;;
+
 (* Runs [f] with a page in a Chrome that Playwright only connects to, and leaves
    again when [f] returns. Then runs [after], with Chrome and the page still
    open, but nobody debugging them. *)
@@ -480,6 +525,10 @@ let () =
                 ~speed:`Slow
                 "a sync that hangs doesn't block the next"
                 hung_sync_doesnt_block_the_next
+            ; test "opened, marked read" opened_is_read
+            ; test
+                "opened, then marked unread, stays unread"
+                opened_then_unread_stays_unread
             ] )
         ]
     with
