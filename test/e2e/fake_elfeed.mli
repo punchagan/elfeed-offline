@@ -45,6 +45,9 @@ val set_offline : t -> bool -> unit
 (** Add and remove tags of the entry with this webid, as if in Emacs *)
 val change_tags_in_emacs : t -> string -> add:string list -> remove:string list -> unit
 
+(** Delete the entry with this webid, as if in Emacs *)
+val delete_entry : t -> string -> unit
+
 (** As if Elfeed had fetched its feeds: the time of the last update moves on *)
 val bump_update_time : t -> unit
 
@@ -55,6 +58,10 @@ val full_searches : t -> int
 
 (** The content hashes of the articles that were asked for, oldest first *)
 val article_requests : t -> string list
+
+(** The webids of each request to change tags, oldest first, and whether the
+    answer was 200 or 404 *)
+val tag_requests : t -> (string list * int) list
 
 (** An entry's tags, by webid *)
 val tags : t -> string -> string list

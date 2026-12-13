@@ -8,7 +8,7 @@ type entry =
 
 type t =
   { port : int
-  ; entries : entry list
+  ; mutable entries : entry list
   ; mutable articles : (string * string) list (* HTML by content hash *)
   ; mutable article_delay : float
   ; mutable failing_articles : string list
@@ -17,6 +17,7 @@ type t =
   ; mutable update_time : float
   ; mutable full_searches : int
   ; mutable article_requests : string list (* Newest first *)
+  ; mutable tag_requests : (string list * int) list (* Newest first *)
   }
 
 let url t = Printf.sprintf "http://127.0.0.1:%d/elfeed/" t.port
@@ -31,6 +32,8 @@ let set_offline t offline = t.offline <- offline
 let bump_update_time t = t.update_time <- t.update_time +. 1.
 let full_searches t = t.full_searches
 let article_requests t = List.rev t.article_requests
+let tag_requests t = List.rev t.tag_requests
+let delete_entry t webid = t.entries <- List.filter (fun e -> e.webid <> webid) t.entries
 let find t webid = List.find_opt (fun e -> e.webid = webid) t.entries
 let tags t webid = (find t webid |> Option.get).tags
 
@@ -103,7 +106,9 @@ let change_tags t body =
   and remove = field "remove" in
   let webids = field "entries" in
   let entries = List.filter_map (find t) webids in
-  if List.compare_lengths entries webids <> 0
+  let found = List.compare_lengths entries webids = 0 in
+  t.tag_requests <- (webids, if found then 200 else 404) :: t.tag_requests;
+  if not found
   then error `Not_found
   else (
     List.iter (change_entry_tags ~add ~remove) entries;
@@ -193,6 +198,7 @@ let start ~sw ~net ~clock ~dist ?(entries = 4) () =
     ; update_time = 1765550000.
     ; full_searches = 0
     ; article_requests = []
+    ; tag_requests = []
     }
   in
   let callback _conn request body = handle t ~clock ~dist request body in

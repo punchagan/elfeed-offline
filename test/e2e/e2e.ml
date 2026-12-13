@@ -272,6 +272,38 @@ let tags_changed_in_emacs_show_up server context page =
   Expect.to_have_text "found 4 items" (status page)
 ;;
 
+let entry_deleted_in_emacs server context page =
+  let read title = entry page title |> Locator.locator ".read-btn" |> Locator.click in
+  Clock.install context;
+  open_app server page;
+  (* Sent together, as one request *)
+  Fake_elfeed.set_offline server true;
+  read "Entry 3";
+  read "Entry 4";
+  Expect.to_have_text "2 tag changes waiting to sync" (Page.locator page "#pending-tags");
+  Fake_elfeed.delete_entry server "e3";
+  Fake_elfeed.set_offline server false;
+  next_heartbeat context;
+  Expect.to_be_hidden (Page.locator page "#pending-tags");
+  (* Emacs refuses the whole request if it doesn't know one of the entries *)
+  let requests =
+    List.map (fun (webids, status) -> List.sort compare webids, status)
+    @@ Fake_elfeed.tag_requests server
+  in
+  let check msg expected actual =
+    Alcotest.(check (list (pair (list string) int))) msg expected actual
+  in
+  check "tried together first" [ [ "e3"; "e4" ], 404 ] [ List.hd requests ];
+  check
+    "then one by one, in any order"
+    [ [ "e3" ], 404; [ "e4" ], 200 ]
+    (List.sort compare (List.tl requests));
+  Alcotest.(check bool)
+    "Emacs has Entry 4 read"
+    false
+    (List.mem "unread" (Fake_elfeed.tags server "e4"))
+;;
+
 (* Runs [f] with a page in a Chrome that Playwright only connects to, and leaves
    again when [f] returns. Then runs [after], with Chrome and the page still
    open, but nobody debugging them. *)
@@ -419,6 +451,9 @@ let () =
                 "changed while elfeed-web is disabled, saved once it's back"
                 changes_while_disabled_land_later
             ; test "changed in Emacs, shown after a search" tags_changed_in_emacs_show_up
+            ; test
+                "changed for an entry deleted in Emacs, others still saved"
+                entry_deleted_in_emacs
             ] )
         ]
     with
