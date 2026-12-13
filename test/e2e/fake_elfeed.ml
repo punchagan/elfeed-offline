@@ -137,7 +137,11 @@ let handle t ~clock ~dist request body =
   in
   if is_api && t.offline then raise Offline;
   if is_api && t.forbidden
-  then error `Forbidden
+  then (
+    (* Read the body anyway: the browser sends its next request on the same
+       connection, which would otherwise start with what's left of this one *)
+    ignore (Eio.Flow.read_all body);
+    error `Forbidden)
   else (
     match Http.Request.meth request, path with
     | `GET, [ ""; "elfeed"; "search" ] -> search t uri
