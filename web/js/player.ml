@@ -12,6 +12,7 @@ type session =
   ; mutable paused : bool
   ; mutable loaded : bool
   ; mutable audio : (Blob.t, Jv.Error.t) result Fut.t option array
+  ; mutable error : string option (* Shown in the player until play is pressed *)
   }
 
 let current_url = ref None
@@ -98,7 +99,8 @@ let render () =
   let player_bar = Lazy.force player_bar in
   match !current with
   | None -> El.set_at At.Name.hidden (Some (Jstr.v "")) player_bar
-  | Some { chunks; chunk_index; paused; loaded; entry; entry_index; playlist; _ } ->
+  | Some { chunks; chunk_index; paused; loaded; entry; entry_index; playlist; error; _ }
+    ->
     let title_el = Util.get_element_by_id_exn "player-title" in
     Util.set_text title_el entry.title;
     let total = List.length chunks in
@@ -139,10 +141,12 @@ let render () =
       if total > 0 then Printf.sprintf "%d / %d" (chunk_index + 1) total else ""
     in
     let progress =
-      match paused, loaded with
-      | true, _ -> Printf.sprintf "%s · %s (paused)" entry.feed.title location
-      | false, true -> Printf.sprintf "%s · %s (playing)" entry.feed.title location
-      | false, false -> Printf.sprintf "%s · %s (loading...)" entry.feed.title location
+      match error, paused, loaded with
+      | Some error, _, _ -> Printf.sprintf "%s · %s (%s)" entry.feed.title location error
+      | None, true, _ -> Printf.sprintf "%s · %s (paused)" entry.feed.title location
+      | None, false, true -> Printf.sprintf "%s · %s (playing)" entry.feed.title location
+      | None, false, false ->
+        Printf.sprintf "%s · %s (loading...)" entry.feed.title location
     in
     Media_session.set_metadata ~title:entry.title ~feed:entry.feed.title;
     El.set_class (Jstr.v "paused") paused player_bar;
@@ -200,6 +204,7 @@ let play_chunk index =
      then (
        cur.chunk_index <- index;
        cur.loaded <- false;
+       cur.error <- None;
        (* NOTE: We don't want to set media state to pause *)
        Media.El.pause (Lazy.force audio);
        let blob = get_audio_blob index in
@@ -213,9 +218,12 @@ let play_chunk index =
              render ();
              play_blob blob |> ignore)
          | Error e ->
-           if is_current_session_index cur index then pause ();
+           (* Forget the failure, so that pressing play tries again *)
            Array.set cur.audio index None;
-           (* TODO: inform user? *)
+           if is_current_session_index cur index
+           then (
+             cur.error <- Some "couldn't generate audio, press play to try again";
+             pause ());
            Console.log
              [ Jv.of_string
                  (Printf.sprintf
@@ -268,7 +276,8 @@ let listen ~open_selected_entry ~playlist ~entry_index entry =
     (function
       | Ok () -> ()
       | Error e ->
-        (* TODO: inform user? *)
+        (* Not worth telling the user: it only keeps the lock screen controls
+           working, and reading aloud works without it *)
         Console.log
           [ Jv.of_string
               (Printf.sprintf
@@ -285,6 +294,7 @@ let listen ~open_selected_entry ~playlist ~entry_index entry =
     ; paused = false
     ; loaded = false
     ; audio = [||]
+    ; error = None
     }
   in
   current := Some session;
@@ -300,9 +310,10 @@ let listen ~open_selected_entry ~playlist ~entry_index entry =
        | _ -> ())
     | Error e ->
       (match !current with
-       | Some cur when session == cur -> stop ()
+       | Some cur when session == cur ->
+         stop ();
+         Util.set_status "Couldn't load this article to read it aloud."
        | _ -> ());
-      (* TODO: inform user *)
       Console.log
         [ Jv.of_string
             (Printf.sprintf
