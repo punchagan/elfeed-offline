@@ -210,6 +210,26 @@ let offline_change_survives_reload server context page =
     (List.mem "starred" (Fake_elfeed.tags server "e4"))
 ;;
 
+let read_entry_stays_hidden_offline server context page =
+  Clock.install context;
+  open_app server page;
+  (* Saves a copy of the list for offline use, with Entry 1 unread *)
+  next_heartbeat context;
+  Expect.to_contain_text "Prefetched content" (status page);
+  entry page "Entry 1" |> Locator.locator ".read-btn" |> Locator.click;
+  Expect.to_have_text "found 3 items" (status page);
+  Expect.to_be_hidden (Page.locator page "#pending-tags");
+  Alcotest.(check bool)
+    "Emacs has it read"
+    false
+    (List.mem "unread" (Fake_elfeed.tags server "e1"));
+  (* Offline, the list comes from the saved copy, which must know it's read *)
+  Fake_elfeed.set_offline server true;
+  ignore (Page.reload page);
+  Expect.to_have_text "found 3 items" (status page);
+  Expect.to_have_count 0 (entry page "Entry 1")
+;;
+
 (* Runs [f] with a page in a Chrome that Playwright only connects to, and leaves
    again when [f] returns. Then runs [after], with Chrome and the page still
    open, but nobody debugging them. *)
@@ -350,6 +370,9 @@ let () =
             ; test
                 "changed offline, still there after a reload"
                 offline_change_survives_reload
+            ; test
+                "read, then not listed by the offline copy"
+                read_entry_stays_hidden_offline
             ] )
         ]
     with
