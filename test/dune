@@ -1,3 +1,9 @@
 (test
  (name test_elfeed_offline)
- (libraries elfeed_offline_web alcotest qcheck-core qcheck-alcotest ptime))
+ (libraries
+  elfeed_offline_web
+  alcotest
+  lambdasoup
+  qcheck-core
+  qcheck-alcotest
+  ptime))

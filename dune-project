@@ -29,6 +29,8 @@
   lwt
   brr
   (alcotest :with-test)
+  ;; to parse HTML in the read-aloud tests
+  (lambdasoup :with-test)
   (qcheck-core :with-test)
   (qcheck-alcotest :with-test)
   ptime

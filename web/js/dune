@@ -28,6 +28,7 @@
   heartbeat
   actions
   keyboard_nav
+  article_text
   entry_content
   text_processing
   tts
