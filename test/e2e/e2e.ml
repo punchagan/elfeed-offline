@@ -304,6 +304,28 @@ let entry_deleted_in_emacs server context page =
     (List.mem "unread" (Fake_elfeed.tags server "e4"))
 ;;
 
+(* Slow: the service worker gives up on a request after 10 s of real time *)
+let hung_sync_doesnt_block_the_next server context page =
+  let pending = Page.locator page "#pending-tags" in
+  Clock.install context;
+  open_app server page;
+  Fake_elfeed.hang_next_tag_request server 60.;
+  entry page "Entry 4" |> Locator.locator ".star" |> Locator.click;
+  Expect.to_have_text "1 tag change waiting to sync" pending;
+  (* Stop the page's clock while the service worker gives up, or it would get
+     so close to the next heartbeat that the jump to it would also time out
+     the heartbeat's own request *)
+  Clock.pause_at context (Js.to_float (Page.evaluate page "Date.now() + 1000"));
+  Eio_unix.sleep 11.;
+  next_heartbeat context;
+  Clock.resume context;
+  Expect.to_be_hidden pending;
+  Alcotest.(check bool)
+    "Emacs has it starred"
+    true
+    (List.mem "starred" (Fake_elfeed.tags server "e4"))
+;;
+
 (* Runs [f] with a page in a Chrome that Playwright only connects to, and leaves
    again when [f] returns. Then runs [after], with Chrome and the page still
    open, but nobody debugging them. *)
@@ -412,8 +434,8 @@ let () =
     let dist = Eio.Path.(env#fs / dist) in
     f (Fake_elfeed.start ~sw ~net:env#net ~clock:env#clock ~dist ?entries ())
   in
-  let test name f =
-    Alcotest.test_case name `Quick (fun () ->
+  let test ?(speed = `Quick) name f =
+    Alcotest.test_case name speed (fun () ->
       with_server
       @@ fun server ->
       let context = Browser.new_context browser in
@@ -454,6 +476,10 @@ let () =
             ; test
                 "changed for an entry deleted in Emacs, others still saved"
                 entry_deleted_in_emacs
+            ; test
+                ~speed:`Slow
+                "a sync that hangs doesn't block the next"
+                hung_sync_doesnt_block_the_next
             ] )
         ]
     with

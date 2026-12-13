@@ -11,6 +11,7 @@ type t =
   ; mutable entries : entry list
   ; mutable articles : (string * string) list (* HTML by content hash *)
   ; mutable article_delay : float
+  ; mutable hang_next_tag_request : float
   ; mutable failing_articles : string list
   ; mutable forbidden : bool
   ; mutable offline : bool
@@ -26,6 +27,7 @@ let url t = Printf.sprintf "http://127.0.0.1:%d/elfeed/" t.port
 let embed_url t = Printf.sprintf "http://localhost:%d/embed" t.port
 let set_article t hash html = t.articles <- (hash, html) :: t.articles
 let set_article_delay t delay = t.article_delay <- delay
+let hang_next_tag_request t seconds = t.hang_next_tag_request <- seconds
 let set_failing_articles t hashes = t.failing_articles <- hashes
 let set_forbidden t forbidden = t.forbidden <- forbidden
 let set_offline t offline = t.offline <- offline
@@ -159,7 +161,12 @@ let handle t ~clock ~dist request body =
     (* elfeed-web sends whole seconds, with a decimal: "1765550000.0" *)
     | `GET, [ ""; "elfeed"; "update" ] ->
       respond ~content_type:"application/json" (Printf.sprintf "%.1f" t.update_time)
-    | `PUT, [ ""; "elfeed"; "tags" ] -> change_tags t (Eio.Flow.read_all body)
+    | `PUT, [ ""; "elfeed"; "tags" ] ->
+      let body = Eio.Flow.read_all body in
+      let hang = t.hang_next_tag_request in
+      t.hang_next_tag_request <- 0.;
+      Eio.Time.sleep clock hang;
+      change_tags t body
     | `GET, [ ""; "embed" ] ->
       respond
         ~content_type:"text/html"
@@ -192,6 +199,7 @@ let start ~sw ~net ~clock ~dist ?(entries = 4) () =
     ; entries = List.init entries entry
     ; articles = []
     ; article_delay = 0.
+    ; hang_next_tag_request = 0.
     ; failing_articles = []
     ; forbidden = false
     ; offline = false

@@ -26,6 +26,10 @@ val url : t -> string
 (** Seconds to wait before sending an article *)
 val set_article_delay : t -> float -> unit
 
+(** Wait this many seconds before answering the next request to change tags,
+    and only then change them *)
+val hang_next_tag_request : t -> float -> unit
+
 (** Use this HTML for the article with this content hash *)
 val set_article : t -> string -> string -> unit
 
