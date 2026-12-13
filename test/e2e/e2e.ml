@@ -145,6 +145,27 @@ let clear_then_download_again server context page =
   Alcotest.(check int) "Entry 1's article was downloaded again" 2 (times "hash1")
 ;;
 
+let star_while_online server _context page =
+  let star = entry page "Entry 1" |> Locator.locator ".star" in
+  open_app server page;
+  star |> Locator.click;
+  Expect.to_have_class "star starred" star;
+  (* Saved straight away, with nothing left waiting *)
+  Expect.to_be_hidden (Page.locator page "#pending-tags");
+  let rec wait_for_emacs tries =
+    if List.mem "starred" (Fake_elfeed.tags server "e1") || tries = 0
+    then ()
+    else (
+      Eio_unix.sleep 0.1;
+      wait_for_emacs (tries - 1))
+  in
+  wait_for_emacs 50;
+  Alcotest.(check (list string))
+    "Emacs has it starred, once"
+    [ "unread"; "starred" ]
+    (Fake_elfeed.tags server "e1")
+;;
+
 let tags_changed_offline_sync_later server context page =
   let pending = Page.locator page "#pending-tags" in
   let entry_2 = entry page "Entry 2" in
@@ -300,7 +321,9 @@ let () =
                 with_server ~entries:100 (long_download env pw))
             ] )
         ; ( "tags"
-          , [ test "changed offline, synced when back" tags_changed_offline_sync_later ] )
+          , [ test "starred while online, saved in Emacs" star_while_online
+            ; test "changed offline, synced when back" tags_changed_offline_sync_later
+            ] )
         ]
     with
     | () -> 0
