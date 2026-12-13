@@ -1,24 +1,34 @@
 open Brr
 module Media = Brr_io.Media
 
-let model =
-  lazy
-    (let phonon = Jv.get Jv.global "PhononTTS" in
-     let config =
-       Jv.obj
-         [| "lang", Jv.of_string "en"
-          ; "device", Jv.of_string "auto"
-          ; (* Also read dates, times and phone numbers like a person would *)
-            "rewrites", Jv.of_string "all"
-         |]
-     in
-     let promise = Jv.call phonon "load" [| config |] in
-     Fut.of_promise ~ok:Fun.id promise)
+(* Loaded on first use. Forgotten if loading fails, say when offline, so that
+   the next try loads it again *)
+let loaded = ref None
+
+let model () =
+  match !loaded with
+  | Some fut -> fut
+  | None ->
+    let phonon = Jv.get Jv.global "PhononTTS" in
+    let config =
+      Jv.obj
+        [| "lang", Jv.of_string "en"
+         ; "device", Jv.of_string "auto"
+         ; (* Also read dates, times and phone numbers like a person would *)
+           "rewrites", Jv.of_string "all"
+        |]
+    in
+    let fut = Fut.of_promise ~ok:Fun.id (Jv.call phonon "load" [| config |]) in
+    loaded := Some fut;
+    Fut.await fut (function
+      | Error _ -> loaded := None
+      | Ok _ -> ());
+    fut
 ;;
 
 let speak ?voice text =
   let open Fut.Result_syntax in
-  let* tts = Lazy.force model in
+  let* tts = model () in
   let opts =
     match voice with
     | None -> Jv.obj [||]
@@ -29,7 +39,7 @@ let speak ?voice text =
 
 let speak_timed ?voice text =
   let open Fut.Result_syntax in
-  let* tts = Lazy.force model in
+  let* tts = model () in
   let now () = Performance.now_ms G.performance in
   let t0 = now () in
   let* blob = speak ?voice text in
