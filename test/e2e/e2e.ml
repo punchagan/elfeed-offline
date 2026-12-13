@@ -145,6 +145,26 @@ let clear_then_download_again server context page =
   Alcotest.(check int) "Entry 1's article was downloaded again" 2 (times "hash1")
 ;;
 
+let tags_changed_offline_sync_later server context page =
+  let pending = Page.locator page "#pending-tags" in
+  let entry_2 = entry page "Entry 2" in
+  let emacs_has_unread () = List.mem "unread" (Fake_elfeed.tags server "e2") in
+  Clock.install context;
+  open_app server page;
+  Fake_elfeed.set_offline server true;
+  entry_2 |> Locator.locator ".read-btn" |> Locator.click;
+  (* The default view only lists unread entries *)
+  Expect.to_have_text "found 3 items" (status page);
+  Expect.to_have_count 0 entry_2;
+  Expect.to_have_text "1 tag change waiting to sync" pending;
+  Alcotest.(check bool) "Emacs still has it unread" true (emacs_has_unread ());
+  Fake_elfeed.set_offline server false;
+  (* The app syncs at every heartbeat that reaches Emacs *)
+  next_heartbeat context;
+  Expect.to_be_hidden pending;
+  Alcotest.(check bool) "Emacs has it read" false (emacs_has_unread ())
+;;
+
 (* Runs [f] with a page in a Chrome that Playwright only connects to, and leaves
    again when [f] returns. Then runs [after], with Chrome and the page still
    open, but nobody debugging them. *)
@@ -279,6 +299,8 @@ let () =
             ; Alcotest.test_case "isn't cut off when it's long" `Slow (fun () ->
                 with_server ~entries:100 (long_download env pw))
             ] )
+        ; ( "tags"
+          , [ test "changed offline, synced when back" tags_changed_offline_sync_later ] )
         ]
     with
     | () -> 0
