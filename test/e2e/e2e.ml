@@ -186,6 +186,30 @@ let tags_changed_offline_sync_later server context page =
   Alcotest.(check bool) "Emacs has it read" false (emacs_has_unread ())
 ;;
 
+let offline_change_survives_reload server context page =
+  let star = entry page "Entry 4" |> Locator.locator ".star" in
+  let pending = Page.locator page "#pending-tags" in
+  Clock.install context;
+  open_app server page;
+  (* On a first visit, nothing is saved for offline use until the first
+     heartbeat *)
+  next_heartbeat context;
+  Expect.to_contain_text "Prefetched content" (status page);
+  Fake_elfeed.set_offline server true;
+  star |> Locator.click;
+  Expect.to_have_text "1 tag change waiting to sync" pending;
+  (* The articles list comes from the service worker's copy, which is from
+     before the change *)
+  ignore (Page.reload page);
+  Expect.to_have_text "found 4 items" (status page);
+  Expect.to_have_class "star starred" star;
+  Expect.to_have_text "1 tag change waiting to sync" pending;
+  Alcotest.(check bool)
+    "Emacs doesn't have it yet"
+    false
+    (List.mem "starred" (Fake_elfeed.tags server "e4"))
+;;
+
 (* Runs [f] with a page in a Chrome that Playwright only connects to, and leaves
    again when [f] returns. Then runs [after], with Chrome and the page still
    open, but nobody debugging them. *)
@@ -323,6 +347,9 @@ let () =
         ; ( "tags"
           , [ test "starred while online, saved in Emacs" star_while_online
             ; test "changed offline, synced when back" tags_changed_offline_sync_later
+            ; test
+                "changed offline, still there after a reload"
+                offline_change_survives_reload
             ] )
         ]
     with
