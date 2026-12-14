@@ -7,6 +7,7 @@ let feeds =
   ; "https://planet.clojure.in/atom.xml"
   ; "https://planet.lisp.org/rss20.xml"
   ; "https://planetpython.org/rss20.xml"
+  ; "https://github.com/punchagan/elfeed-offline/releases.atom"
     (* Left out: Syndic rejects the whole feed. Its [?relaxed] parsing rules
        could cover these.
        - Planet Perl has dates without a time zone, e.g. 2026-11-10T02:19:17:
