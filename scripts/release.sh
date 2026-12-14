@@ -18,7 +18,9 @@ dune build --release @web/dist --display=short
 rm -rf "$OUT_NAME" "$OUT_NAME.tar.gz" "$OUT_NAME.tar.gz.sha256"
 cp -r _build/default/web/dist "$OUT_NAME"
 chmod -R u+w "$OUT_NAME"
-cp README.org LICENSE "$OUT_NAME"
+cp LICENSE "$OUT_NAME"
+# The screenshots are in screenshots/ in the tarball, not web/screenshots/
+sed 's|file:web/screenshots/|file:screenshots/|g' README.org > "$OUT_NAME/README.org"
 tar --format=posix -cf "$OUT_NAME.tar" "$OUT_NAME"
 gzip -v9 "$OUT_NAME.tar"
 shasum -a 256 "$OUT_NAME.tar.gz" > "$OUT_NAME.tar.gz.sha256"

@@ -51,7 +51,10 @@ jobs:
           mkdir -p tarball
           cp -r _build/default/web/dist tarball/elfeed-offline
           chmod -R u+w tarball
-          cp README.org LICENSE tarball/elfeed-offline/
+          cp LICENSE tarball/elfeed-offline/
+          # The screenshots are in screenshots/ in the tarball
+          sed 's|file:web/screenshots/|file:screenshots/|g' README.org \
+            > tarball/elfeed-offline/README.org
           tar --format=posix -czf site/elfeed-offline.tar.gz -C tarball elfeed-offline
       - name: Upload site/ to GitHub Pages
         if: ${{ github.ref == 'refs/heads/main' }}
