@@ -6,10 +6,27 @@ Elfeed-offline is an alternative web UI for ~elfeed-web~, for reading your
 feeds on your phone or another device even when the Emacs web server is not
 running or out of reach. Emacs serves it, along with the Elfeed API, and a
 service worker in the browser caches entries for offline reading and syncs tag
-changes when you are back online.
+changes when Emacs is reachable again.
 
 Try the [[https://elfeed-offline.muse-amuse.in/][demo]], with sample data. You can read the original announcement and any
 other updates about it [[https://punchagan.muse-amuse.in/tags/elfeed-offline/][here]].
+
+** Features
+
+- Read offline: your latest entries and the articles of your searches are saved
+  in the browser.
+- Search with a subset of Elfeed's search filters, offline too.
+- Mark entries as read or unread, and star them (the =starred= tag), even
+  offline. The changes are sent to Emacs when it's reachable again.
+- Listen to entries: they are read aloud by a voice that runs in the browser,
+  and works offline too.
+- Install it as an app on your phone or desktop.
+- Keyboard shortcuts: press =?= to see them.
+- Share or copy an entry's link.
+
+[[file:web/screenshots/desktop.png]]
+
+[[file:web/screenshots/mobile.png]]
 
 ** Installation
 
@@ -48,29 +65,64 @@ other updates about it [[https://punchagan.muse-amuse.in/tags/elfeed-offline/][h
 
 ** Reading on other devices
 
-Service workers only work on =localhost= or over HTTPS, so other devices need
-an HTTPS URL. The "simplest" way is [[https://tailscale.com/][Tailscale]]:
+Service workers need HTTPS for any URL other than =localhost=, so other devices
+need an HTTPS URL.
 
-#+begin_src sh
-  tailscale serve --bg 8080
-#+end_src
+- With [[https://tailscale.com/][Tailscale]], run ~tailscale serve --bg 8080~ and open
+  ~https://<machine>.<tailnet>.ts.net/elfeed/~ on any device on your tailnet.
+  This URL doesn't change, which matters: the browser keeps the offline cache
+  and pending tag changes per URL.
+- Any other HTTPS reverse proxy in front of the Elfeed web server works too, as
+  long as its URL stays the same.
+- There is no authentication: anyone who can reach the Elfeed web server can
+  read and tag your entries. ~tailscale serve~ exposes everything ~simple-httpd~
+  serves, not only Elfeed, but only to your tailnet. Don't use
+  ~tailscale funnel~, which makes it public.
 
-Then open ~https://<machine>.<tailnet>.ts.net/elfeed/~ on any device on your
-tailnet. The URL stays the same across restarts, which matters, since the
-offline cache and pending tag changes belong to the URL. Any other HTTPS
-reverse proxy in front of the Elfeed web server works too, for example Caddy
-with a certificate for your own domain, over WireGuard or your home network.
+** Searching
 
-There is no authentication: anyone who can reach the Elfeed web server can read
-and tag your entries. ~tailscale serve~ limits access to your tailnet, but it
-exposes everything served by ~simple-httpd~, not only Elfeed. Don't use
-~tailscale funnel~, which makes it public.
+Searches, online and offline, support a subset of Elfeed's filters: =+tag=,
+=-tag=, =!word=, =#20=, and dates in days (=@30-days-ago=) or as
+=@2025-01-31=, with =--= for a range. Words only match titles, in the order you
+type them, and ~=feed~ needs the feed's full URL (clicking a feed's name adds
+it).
+
+** Using it offline
+
+- Open the app while Emacs is reachable, before you go offline, and wait for
+  the status line to say "Prefetched content from Elfeed last update at …". It
+  saves your latest entries (up to ~elfeed-web-limit~, 512 by default, read or
+  unread), and the articles of every search. Images aren't saved. The "Save to
+  Offline Database" button saves the articles of the first 100 results, and
+  shows its progress.
+- Tag changes made offline wait in the browser, shown as "1 tag change waiting
+  to sync". They are sent the next time the app is open while Emacs is
+  reachable.
+- To listen to an entry, press its headphones button. The first time, the
+  browser downloads the English voice model of
+  [[https://github.com/gradium-ai/xn-ptts/tree/main/ptts-wasm][phonon-tts]] from Hugging Face, so it
+  needs the internet. After that, listening works offline too. The player's ⏪
+  and ⏩ buttons move a few sentences at a time, and ⏮, ⏭ and the buttons on
+  your lock screen or headphones move between entries.
 
 Enjoy reading!
 
+** Updating
+
+- Before updating, open the app while Emacs is reachable, and wait until no tag
+  changes are waiting to sync: a new version may drop them.
+- Unpack the new release, and point ~elfeed-web-data-root~ at it.
+- The first load after updating can still show the old version: reload the app.
+
+To go back to the default UI of ~elfeed-web~, remove the ~setq~ of
+~elfeed-web-data-root~ and restart Emacs. Then clear the site's data in each
+browser you used, or its service worker keeps serving Elfeed-offline.
+
+Found a bug, or have an idea? Open an [[https://github.com/punchagan/elfeed-offline/issues][issue]].
+
 ** Development
 
-- Install the latest version of [[https://nightly.dune.build/][dune nightly]]. (works only on Linux and MacOS,
+- Install the latest version of [[https://nightly.dune.build/][dune nightly]]. (works only on Linux and macOS,
   currently)
 
 - Clone the project
@@ -78,7 +130,7 @@ Enjoy reading!
 - ~dune~ (unlike ~opam~) doesn't automatically manage external (system)
   dependencies. You can run ~dune show depexts~ to see the external
   dependencies, and install them using your system's package manager (like
-  ~apt~, ~homebew~, etc.)
+  ~apt~, ~homebrew~, etc.)
 
 - Install the vendored JS dependencies (used for reading entries aloud) using
   ~npm ci --prefix web/vendor~. The build needs them.
@@ -94,7 +146,12 @@ Enjoy reading!
     (setq elfeed-web-data-root "/path/to/elfeed-offline/_build/default/web/dist/")
   #+end_src
 
-- Run the tests using ~dune test~.
+- Run the tests using ~dune test~. The browser tests, which need Chrome and
+  Node 20 or later, run separately: ~dune exec test/e2e/e2e.exe~, after
+  building =@web/dist=.
+
+- ~dune exec test/e2e/screenshots.exe~ updates the screenshots in
+  =web/screenshots/=.
 
 - ~dune exec -- elfeed-offline-generate-sample~ generates sample data for the
   [[https://elfeed-offline.muse-amuse.in/][demo]] in =web/elfeed/=. CI deploys the demo from =main=, with the app
