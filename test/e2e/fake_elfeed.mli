@@ -15,6 +15,9 @@ val start
   -> clock:_ Eio.Time.clock
   -> dist:_ Eio.Path.t (** The built web app *)
   -> ?entries:int (** How many entries to make up; 4 by default *)
+  -> ?sample:_ Eio.Path.t
+       (** Serve the demo's sample data from this directory instead of made-up
+           entries: its [search] file and its [content/] *)
   -> unit
   -> t
 

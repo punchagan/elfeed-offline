@@ -1,6 +1,8 @@
 type entry =
   { webid : string
   ; title : string
+  ; link : string
+  ; feed : Yojson.Safe.t
   ; hash : string
   ; date : float
   ; mutable tags : string list
@@ -10,6 +12,7 @@ type t =
   { port : int
   ; mutable entries : entry list
   ; mutable articles : (string * string) list (* HTML by content hash *)
+  ; sample_article : string -> string option
   ; mutable article_delay : float
   ; mutable hang_next_tag_request : float
   ; mutable failing_articles : string list
@@ -60,23 +63,17 @@ let json ?status value =
 let error status = json ~status (`Assoc [ "error", `Int (Http.Status.to_int status) ])
 let strings l = `List (List.map (fun s -> `String s) l)
 
-let json_of_entry { webid; title; hash; date; tags } =
+let json_of_entry { webid; title; link; feed; hash; date; tags } =
   `Assoc
     [ "webid", `String webid
     ; "title", `String title
-    ; "link", `String ("https://example.com/" ^ webid)
+    ; "link", `String link
     ; "date", `Float date
     ; "content", `String hash
     ; "contentType", `String "html"
     ; "enclosures", `List []
     ; "tags", strings tags
-    ; ( "feed"
-      , `Assoc
-          [ "webid", `String "f1"
-          ; "url", `String "https://example.com/feed"
-          ; "title", `String "Example"
-          ; "author", `Null
-          ] )
+    ; "feed", feed
     ]
 ;;
 
@@ -92,9 +89,14 @@ let article t ~clock hash =
   if List.mem hash t.failing_articles
   then error `Not_found
   else (
-    let default = Printf.sprintf "<p>Content of %s</p>" hash in
-    List.assoc_opt hash t.articles
-    |> Option.value ~default
+    let default () =
+      match t.sample_article hash with
+      | Some html -> html
+      | None -> Printf.sprintf "<p>Content of %s</p>" hash
+    in
+    (match List.assoc_opt hash t.articles with
+     | Some html -> html
+     | None -> default ())
     |> respond ~content_type:"text/html")
 ;;
 
@@ -175,16 +177,55 @@ let handle t ~clock ~dist request body =
     | _ -> error `Not_found)
 ;;
 
-let start ~sw ~net ~clock ~dist ?(entries = 4) () =
+(* The entries of the demo's sample data, from its [search] file *)
+let sample_entries sample =
+  let open Yojson.Safe.Util in
+  Eio.Path.(load (sample / "search"))
+  |> Yojson.Safe.from_string
+  |> to_list
+  |> List.map (fun e ->
+    let string name = e |> member name |> to_string in
+    { webid = string "webid"
+    ; title = string "title"
+    ; link = string "link"
+    ; feed = member "feed" e
+    ; hash = string "content"
+    ; date = e |> member "date" |> to_number
+    ; tags = e |> member "tags" |> convert_each to_string
+    })
+;;
+
+let start ~sw ~net ~clock ~dist ?(entries = 4) ?sample () =
   let now = Eio.Time.now clock in
   let entry i =
     let i = i + 1 in
     { webid = Printf.sprintf "e%d" i
     ; title = Printf.sprintf "Entry %d" i
+    ; link = Printf.sprintf "https://example.com/e%d" i
+    ; feed =
+        `Assoc
+          [ "webid", `String "f1"
+          ; "url", `String "https://example.com/feed"
+          ; "title", `String "Example"
+          ; "author", `Null
+          ]
     ; hash = Printf.sprintf "hash%d" i
     ; date = (now -. (3600. *. float i)) *. 1000.
     ; tags = [ "unread" ]
     }
+  in
+  let entries, sample_article =
+    match sample with
+    | None -> List.init entries entry, fun _ -> None
+    | Some sample ->
+      ( sample_entries sample
+      , fun hash ->
+          (* Not a path into another directory *)
+          if String.contains hash '/'
+          then None
+          else (
+            try Some Eio.Path.(load (sample / "content" / hash)) with
+            | Eio.Io (Eio.Fs.E _, _) -> None) )
   in
   let socket =
     Eio.Net.listen net ~sw ~backlog:128 (`Tcp (Eio.Net.Ipaddr.V4.loopback, 0))
@@ -196,8 +237,9 @@ let start ~sw ~net ~clock ~dist ?(entries = 4) () =
   in
   let t =
     { port
-    ; entries = List.init entries entry
+    ; entries
     ; articles = []
+    ; sample_article
     ; article_delay = 0.
     ; hang_next_tag_request = 0.
     ; failing_articles = []
