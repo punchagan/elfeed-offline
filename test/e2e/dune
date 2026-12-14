@@ -10,9 +10,17 @@
 ;;
 ;; `dune test' doesn't run them: dune runs tests in a sandbox, where Chrome and
 ;; the driver can't write to the home directory.
+;;
+;; screenshots.exe updates the screenshots of the web app's manifest, with the
+;; demo's sample data. It needs the network, for the images in the articles and
+;; the voice model of the player:
+;;
+;;   dune build @web/dist
+;;   dune exec -- elfeed-offline-generate-sample
+;;   dune exec test/e2e/screenshots.exe [-- "part of the title of an entry to open"]
 
-(executable
- (name e2e)
+(executables
+ (names e2e screenshots)
  (libraries
   alcotest
   cohttp-eio
