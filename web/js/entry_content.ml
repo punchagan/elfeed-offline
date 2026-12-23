@@ -48,6 +48,6 @@ let content_paragraphs (entry : State.entry) =
     (html
      |> Jstr.to_string
      |> paragraphs_of_html
-     |> (fun paragraphs -> Printf.sprintf "%s. " entry.title :: paragraphs)
+     |> Article_text.with_title ~title:entry.title
      |> Text_processing.equalize_chunk_lengths)
 ;;

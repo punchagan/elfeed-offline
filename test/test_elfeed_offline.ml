@@ -16,6 +16,7 @@ let () =
     ; "Selection: keep_opened", Sel.keep_opened_tests
     ; "Tag sync: model", TS.tests
     ; "Article text: paragraphs", AT.test_paragraphs
+    ; "Article text: with_title", AT.test_with_title
     ; "Entry content: split_paragraph_sentences", TP.test_split_sentences
     ; "Entry content: equalize_chunk_lengths", TP.test_equalize_chunk_lengths
     ]

@@ -206,3 +206,14 @@ let paragraphs nodes =
   in
   List.fold_left walk [] nodes |> finish |> List.rev
 ;;
+
+(* Many articles start with their title, sometimes after a label, like
+   "Release: foo 1.0": don't read it twice *)
+let with_title ~title paragraphs =
+  let title = title |> normalise_whitespace |> add_stop in
+  match paragraphs with
+  | _ when title = "" -> paragraphs
+  | first :: _ when first = title || String.ends_with ~suffix:(": " ^ title) first ->
+    paragraphs
+  | _ -> title :: paragraphs
+;;

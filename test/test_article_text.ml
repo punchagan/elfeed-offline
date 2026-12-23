@@ -169,3 +169,48 @@ let test_paragraphs =
          Alcotest.(check (list string)) html expected actual))
     cases
 ;;
+
+(* name, title, the article's paragraphs, the paragraphs to read *)
+let with_title_cases =
+  [ "title is added", "My post", [ "One."; "Two." ], [ "My post."; "One."; "Two." ]
+  ; "title with its own punctuation", "Is this it?", [ "One." ], [ "Is this it?"; "One." ]
+  ; ( "article starts with the title"
+    , "My post"
+    , [ "My post."; "One." ]
+    , [ "My post."; "One." ] )
+  ; ( "whitespace in the title"
+    , " My\n  post\xc2\xa0two "
+    , [ "My post two."; "One." ]
+    , [ "My post two."; "One." ] )
+    (* Like the releases and tools on simonwillison.net *)
+  ; ( "label before the title"
+    , "llm-anthropic 0.32"
+    , [ "Release: llm-anthropic 0.32."; "One." ]
+    , [ "Release: llm-anthropic 0.32."; "One." ] )
+  ; ( "sentence starting with the title"
+    , "Rust"
+    , [ "Rust is a language." ]
+    , [ "Rust."; "Rust is a language." ] )
+  ; ( "sentence ending with the title"
+    , "Rust"
+    , [ "I like Rust." ]
+    , [ "Rust."; "I like Rust." ] )
+  ; ( "title later in the article"
+    , "My post"
+    , [ "By Jane."; "My post." ]
+    , [ "My post."; "By Jane."; "My post." ] )
+  ; "no title", "", [ "One." ], [ "One." ]
+  ; "blank title", " \n", [ "One." ], [ "One." ]
+  ; "empty article", "My post", [], [ "My post." ]
+  ; "no title or article", "", [], []
+  ]
+;;
+
+let test_with_title =
+  List.map
+    (fun (name, title, paragraphs, expected) ->
+       Alcotest.test_case name `Quick (fun () ->
+         let actual = AT.with_title ~title paragraphs in
+         Alcotest.(check (list string)) title expected actual))
+    with_title_cases
+;;
