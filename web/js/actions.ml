@@ -166,7 +166,7 @@ let listen_entry () =
   match open_entry with
   | None -> ()
   | Some entry ->
-    (match !Player.current with
+    (match Lwd.peek Player.current with
      | Some { entry = entry_s; _ } when entry_s.webid = entry.webid ->
        (* Pause, if listen button clicked with same entry. *)
        Player.pause ()
