@@ -6,7 +6,7 @@ type session =
   { entry : State.entry
   ; playlist : State.entry list
   ; open_selected_entry : unit -> unit
-  ; mutable entry_index : int
+  ; entry_index : int
   ; mutable chunks : string list
   ; mutable chunk_index : int
   ; mutable paused : bool
