@@ -163,31 +163,25 @@ let entry_matches_filter (entry : State.entry) (filter : Filter.t) : bool =
       (fun feed_url -> not (String.equal entry.feed.url feed_url))
       filter.not_feeds
   in
+  let found re s =
+    match Str.search_forward re s 0 with
+    | _ -> true
+    | exception Not_found -> false
+  in
+  let fields = [ entry.title; entry.link; entry.feed.title; entry.feed.url ] in
+  let search = String.concat ".*" filter.matches |> String.trim |> Str.regexp_case_fold in
   let matches_ok =
     (* NOTE: We use AND semantics for multiple terms  *)
-    let search =
-      String.concat ".*" filter.matches |> String.trim |> Str.regexp_case_fold
-    in
-    try
-      Str.search_forward search entry.title 0 |> ignore;
-      true
-    with
-    | Not_found -> false
+    List.exists (found search) fields
   in
   let not_matches_ok =
     (* NOTE: We use OR semantics for multiple terms. We ensure none of the
        terms are present in the title *)
-    let rec aux = function
-      | [] -> true
-      | term :: rest ->
-        let search = Str.regexp_case_fold (String.trim term) in
-        (try
-           Str.search_forward search entry.title 0 |> ignore;
-           false
-         with
-         | Not_found -> aux rest)
-    in
-    aux filter.not_matches
+    List.for_all
+      (fun term ->
+         let re = Str.regexp_case_fold (String.trim term) in
+         not (List.exists (found re) fields))
+      filter.not_matches
   in
   has_all_must_have
   && has_no_must_not_have
